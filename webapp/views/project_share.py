@@ -20,7 +20,7 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
-from core import aaread, settings
+from core import aaread, projname, settings
 from core.paths import RESTORE_DIR
 from core.runpanel import run_panel
 from core.tools import SPECIAL
@@ -115,6 +115,7 @@ def render():
                 for pid in ids:
                     try:
                         p = aaread.project(root, pid)
+                        projname.remember(pid, p.get("name") or "(이름 없음)")
                         ow = aaread.owner_id(p)
                         sh = aaread.share_ids(root, p)
                         rows.append({"id": pid, "이름": p.get("name", ""), "owner": settings.team_label(ow, team),

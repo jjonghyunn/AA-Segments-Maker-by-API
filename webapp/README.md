@@ -12,6 +12,7 @@ run_web.bat              # 더블클릭
 ```
 
 - 주소: http://localhost:8510 (이 PC 에서만 열림)
+- 처음 켤 때 터미널에 `Email:` 이 나오면 아무것도 쓰지 말고 Enter 를 누르면 됩니다 (Streamlit 소식 메일 신청 칸). 설정에서 꺼 두었으니 보통은 안 나옵니다
 - webapp 코드를 바꾸거나 새 판을 받은 뒤에는 실행 창을 Ctrl+C 로 끄고 다시 실행합니다 (새로고침만으로는 이전 코드가 남습니다)
 - 처음 한 번: `webapp/local_settings.example.yaml` 을 `local_settings.yaml` 로 복사해 값을 채운다 (git 제외)
   - `me` 내 AA numeric loginId, `team` 공유와 owner 이관을 받을 사람, `block_projects` 바꾸면 안 되는 프로젝트
@@ -20,7 +21,7 @@ run_web.bat              # 더블클릭
 
 | 메뉴 | 화면 | 하는 일 |
 |---|---|---|
-| Home | Home, 작업 기록, 결과 파일, 점검 | 요약, 실행 중 작업, 로그, 새 파일, 빠진 것 점검 |
+| Home | Home, 사용 설명, 작업 기록, 결과 파일, 점검 | 요약, 화면별 사용 설명, 실행 중 작업, 로그, 새 파일, 빠진 것 점검 |
 | Extract | Workspaces | 추출을 프로젝트, 차수, 용도별 폴더로 나눔. site 고르기, 권역 고르기, 바뀐 site 만, 보류(이전 결과 복사), 추출 → 정제, AA R/S 고치기 |
 | Extract | Scheduled Extract | site / 권역별 추출 예약 (그 나라 종료일 다음 날 01:00 를 한국 시간으로 안내) |
 | Extract | Extract, Reshape | 맨 위 모드로 고름: 기본 (범용) / Campaign Main (main raw, others raw) / Contents. 고른 모드는 두 화면이 같이 씀 |
@@ -172,6 +173,12 @@ python webapp/run_with.py panel_collapse/collapse_panel_tables.py --set PROJECT_
 - 같은 네트워크에 열려면 `.streamlit/config.toml` 의 `[server] address` 를 바꿔야 하며, 그 경우 누구나 AA 반영을 실행할 수 있으니 권장하지 않습니다.
 
 ## 버전 이력
+
+### v1.2 (2026-12-15)
+- 사용 설명 화면 추가 (Home 아래): 화면별로 언제 쓰는지, 순서, 주의. 메뉴와 낱말로 찾기
+- 프로젝트 id 칸 아래에 프로젝트 이름과 조회 시각 표시. '이름 조회' 로 AA 에서 읽고, 이름이 바뀌면 다시 조회 (이전 이름도 남음). 기록은 `_jobs/project_names.json`
+- 처음 켤 때 터미널에서 이메일을 묻는 단계를 건너뜀 (`.streamlit/config.toml` 의 `showEmailPrompt`)
+- Workspace 고르기 목록에 id 대신 조회한 프로젝트 이름 표시
 
 ### v1.1 (2026-12-15)
 - Extract, Reshape 화면 위에서 모드 고르기: 기본(범용), Campaign Main, Contents

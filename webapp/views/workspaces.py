@@ -16,7 +16,7 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
-from core import pcinfo, registry, safety, scriptmeta, settings, sites, workspace
+from core import pcinfo, projname, registry, safety, scriptmeta, settings, sites, workspace
 from core.fileedit import csv_editor
 from core.jobs import tool_cmd
 from core.tools import BY_ID
@@ -28,7 +28,7 @@ EXTRACT = BY_ID["extract"]
 def _ws_label(w: workspace.Workspace, root: Path) -> str:
     """손볼 게 있을 때만 표시를 붙인다 (중앙 스크립트로 도는 폴더, 전용 스크립트 폴더는 이름만)."""
     lag = _version_lag(w, root)
-    return f"{w.name}" + (f" | {w.project_id}" if w.project_id else "") + (" | 스크립트 예전 버전" if lag else "")
+    return f"{w.name}" + (f" | {projname.label(w.project_id)}" if w.project_id else "") + (" | 스크립트 예전 버전" if lag else "")
 
 
 def _family(name: str) -> str:
@@ -74,6 +74,10 @@ def new_form(root: Path, wss: list[workspace.Workspace]):
             except FileExistsError as e:
                 st.error(str(e))
                 return
+            try:
+                projname.fetch(root, w.project_id)
+            except (Exception, SystemExit):  # noqa: BLE001  이름은 나중에 조회해도 된다
+                pass
             st.session_state["ws_pick"] = w.name
             st.toast(f"만들었습니다: {w.path}")
             st.rerun()
@@ -289,7 +293,8 @@ def render():
         st.warning(lag + ". 이 폴더는 그 폴더 스크립트로 실행해서, 중앙에서 고친 내용이 빠집니다. "
                    "새 기능, 고친 내용이 필요하면 새 Workspace 를 만들어 sites_input 을 가져가세요.",
                    icon=":material/history:")
-    st.caption(f"{w.path}" + (f" | {w.note}" if w.note else ""))
+    st.caption(f"{w.path}" + (f" | {w.project_id}" if w.project_id else "") + (f" | {w.note}" if w.note else ""))
+    projname.name_line(root, w.project_id, f"ws_{w.name}")
     t1, t2, t4, t3 = st.tabs(["site 와 실행", "sites_input 편집", "AA R/S (site_registry)", "결과 파일"])
     with t1:
         if w.kind == "legacy" and w.sites and not w.sites.exists():

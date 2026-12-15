@@ -16,7 +16,7 @@ from pathlib import Path
 
 import streamlit as st
 
-from core import argdocs, scriptmeta, settings, sites
+from core import argdocs, projname, scriptmeta, settings, sites
 from core.safety import US_SPLIT_LAST_OLD
 from core.fileedit import csv_editor, text_editor
 from core.runpanel import next_steps, run_panel
@@ -127,6 +127,16 @@ CONST_CHOICES: dict[str, tuple[list[tuple[str, str]], str]] = {
 
 
 def const_inputs(meta: scriptmeta.Meta, names: list[str], key: str) -> dict[str, str]:
+    """상수 입력칸. 원래 글자와 달라진 것만 돌려준다. 프로젝트 id 칸 아래에는 이름과 조회 시각을 붙인다."""
+    sets = {}
+    for n in names:
+        sets.update(_const_inputs(meta, [n], key))
+        if "PROJECT_ID" in n and n in meta.consts:
+            projname.name_line(settings.current_root(), sets.get(n, meta.consts[n].src), f"{key}_{n}")
+    return sets
+
+
+def _const_inputs(meta: scriptmeta.Meta, names: list[str], key: str) -> dict[str, str]:
     """상수 입력칸. 원래 글자와 달라진 것만 돌려준다 {이름: 새 값 글자}."""
     sets = {}
     for n in names:
@@ -315,6 +325,8 @@ def _arg_widget(a, d: argdocs.ArgDoc, key: str) -> list[str]:
     else:
         v = st.text_input(label, key=k, help=h or None, placeholder=ph or None)
     v = v.strip()
+    if "project" in a.dest:
+        projname.name_line(settings.current_root(), v, k)
     if not v:
         return []
     vals = argdocs.split_values(v, d.split) if multi else [v]

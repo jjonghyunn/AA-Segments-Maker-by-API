@@ -55,6 +55,7 @@ weight = 700
 maxUploadSize = 200
 port = 8510
 address = "localhost"   # 이 PC 에서만 열림. 다른 PC 에 열면 누구나 AA 반영을 실행할 수 있다
+showEmailPrompt = false   # 처음 켤 때 터미널에서 이메일을 묻는 단계를 건너뜀
 headless = false   # true면 브라우저가 자동으로 안 열림 (서버에 올릴 때만 true)
 
 [browser]

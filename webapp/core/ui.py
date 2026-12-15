@@ -32,6 +32,7 @@ code, pre, .stCode { font-family: 'D2Coding', Consolas, monospace !important; }
 .kind-read { color: #2d62c4; font-weight: 700; }
 .kind-local { color: #1d8a4e; font-weight: 700; }
 [data-testid="stSidebarContent"] { padding-bottom: 1.6rem; }
+[data-testid="stSidebarNav"] a[href$="/guide"] * { color: light-dark(#0b7a72, #4fd1c5) !important; font-weight: 600; }
 </style>
 """
 

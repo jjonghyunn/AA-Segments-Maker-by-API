@@ -22,7 +22,7 @@ from core import nav, settings  # noqa: E402
 from core.paths import APP_VERSION, COPYRIGHT  # noqa: E402
 from core.tools import MENUS, TOOLS  # noqa: E402
 from core.ui import copyright_footer, running_banner, style  # noqa: E402
-from views import (dashboard, files, health, jobs_view, project_share, schedule, seg_lookup, users,  # noqa: E402
+from views import (dashboard, files, guide, health, jobs_view, project_share, schedule, seg_lookup, users,  # noqa: E402
                    seg_share, tool_page, workspaces)
 
 st.set_page_config(page_title="AA Segment Maker", page_icon=":material/segment:", layout="wide")
@@ -50,6 +50,7 @@ def P(fn, title, pid, icon):
 
 pages = {
     "": [P(dashboard.render, "Home", "home", ":material/home:"),
+         P(guide.render, "사용 설명", "guide", ":material/help:"),
          P(jobs_view.render, "작업 기록", "jobs", ":material/history:"),
          P(files.render, "결과 파일", "files", ":material/folder:"),
          P(health.render, "점검", "health", ":material/health_and_safety:")],

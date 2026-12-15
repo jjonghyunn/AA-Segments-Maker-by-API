@@ -16,7 +16,7 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
-from core import safety, sched, settings, sites, workspace
+from core import projname, safety, sched, settings, sites, workspace
 from core.jobs import tool_cmd
 from core.paths import SCHED_DIR
 from core.ui import page_header
@@ -44,7 +44,9 @@ def new_schedule(root: Path, s: dict):
         st.warning("sites_input.csv 가 있는 Workspace 가 없습니다. Workspaces 화면에서 먼저 만드세요.")
         return
     names = [w.name for w in wss]
-    w = wss[names.index(st.selectbox("Workspace", names, key="sc_ws"))]
+    w = wss[names.index(st.selectbox(
+        "Workspace", names, key="sc_ws",
+        format_func=lambda n: n + (f" | {projname.label(p)}" if (p := wss[names.index(n)].project_id) else "")))]
     plan = sites.site_plan(safety.read_sites(w.sites), root)
     if not plan:
         st.info("sites_input 에 site 가 없습니다.")
