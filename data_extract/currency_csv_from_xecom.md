@@ -1,5 +1,5 @@
 # currency_csv_from_xecom.md  
-<sub>2026-09-23  Jonghyun Park w/ Claude</sub>  
+<sub>2026-12-15  Jonghyun Park w/ Claude</sub>  
 
 추출 폴더의 `sites_input.csv` 날짜에 맞는 `currency.csv` 를 xe.com 환율표(`https://www.xe.com/currencytables/?from=USD&date=YYYY-MM-DD`)에서 만들어 주는 도구. RESHAPE 가 자동으로 부르는 게 기본이고, 직접 실행도 된다.
 
@@ -27,6 +27,15 @@ RESHAPE_* 는 입력(추출 CSV)에 `revenue` 가 있으면 정제 전에 이 �
 - `currency.csv` 헤더 날짜가 이미 `[기준일, 1년 전]` 이면 **다시 받지 않는다**.
 - 받기에 실패하면(아직 확정 전 날짜라 404, 네트워크 오류, 도구 없음) **경고만 찍고 기존 `currency.csv` 로 계속** 정제한다.
 - 끄려면 RESHAPE 상단 `AUTO_CURRENCY_CSV = False`.
+
+## 날짜를 골라 더 받기 (2026-12-15)
+
+`RESHAPE_standard` v1.11 의 `CURRENCY_DATE_MODE` 가 `"cutoff"` 가 아니면 `ensure_currency_csv(..., dates=[...])` 로 필요한 날짜들을 넘긴다.
+
+- 기존 `currency.csv` 의 날짜 열과 직접 넣은 site 행은 그대로 두고, **없는 날짜 열만** 받아 더한다.
+- 요청 사이 `FETCH_DELAY_SEC` (1초) 쉰다. 한 번에 `MAX_FETCH_DATES` (400) 개를 넘으면 받지 않고 멈춘다.
+- 못 받은 날짜는 경고하고 건너뛴다.
+- ⚠ 다시 `"cutoff"` 로 정제하면 헤더가 [기준일, 1년 전] 과 달라 두 열로 새로 쓴다 (더한 날짜 열은 사라지고, 필요하면 다시 받는다).
 
 ## 직접 실행
 

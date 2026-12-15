@@ -17,3 +17,6 @@ mail_to: ""
 
 # 작업 폴더 후보를 찾을 상위 폴더 (비우면 이 도구 폴더의 상위 폴더)
 root_parent: ""
+
+# AA Users 화면에서 볼 이메일 도메인 (예: example.com). 비우면 회사 AA 전체 사용자
+user_domain: ""

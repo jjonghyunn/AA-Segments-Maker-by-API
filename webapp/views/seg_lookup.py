@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import re
+from datetime import datetime
 
 import pandas as pd
 import streamlit as st
@@ -19,6 +20,43 @@ from core.ui import page_header
 SEG_ID_RE = re.compile(r"s\d{9}_[0-9a-f]{24}")
 
 
+LOOKUP_EXTS = (".csv", ".dsl", ".txt", ".md")
+LOOKUP_PREVIEW_ROWS = 500
+
+
+def browse_lookup(root):
+    """segment_maker/lookup* 결과 폴더를 골라 안의 파일을 보고 받는다."""
+    dirs = workspace.lookup_dirs(root)
+    if not dirs:
+        return
+    st.subheader("이 작업 폴더의 lookup 결과", divider="gray")
+    files_of = {d: sorted([p for p in d.rglob("*") if p.is_file() and p.suffix.lower() in LOOKUP_EXTS],
+                          key=lambda p: p.stat().st_mtime, reverse=True) for d in dirs}
+    d = st.selectbox("결과 폴더", dirs, key="sl_dir",
+                     format_func=lambda x: f"{x.name}  ({len(files_of[x])}개)")
+    files = files_of[d]
+    if not files:
+        st.caption("이 폴더에는 볼 수 있는 파일(csv, dsl)이 없습니다.")
+        return
+    df = pd.DataFrame([{"파일": str(p.relative_to(d)), "크기 KB": round(p.stat().st_size / 1024, 1),
+                        "수정": datetime.fromtimestamp(p.stat().st_mtime).strftime("%Y-%m-%d %H:%M")} for p in files])
+    sel = st.dataframe(df, hide_index=True, width="stretch", on_select="rerun",
+                       selection_mode="single-row", key=f"sl_files_{d.name}")
+    if not sel.selection.rows:
+        st.caption("파일을 고르면 내용을 보여 줍니다.")
+        return
+    p = files[sel.selection.rows[0]]
+    st.download_button("받기", p.read_bytes(), p.name, icon=":material/download:", key="sl_dl_file")
+    if p.suffix.lower() == ".csv":
+        try:
+            st.dataframe(pd.read_csv(p, dtype=str, nrows=LOOKUP_PREVIEW_ROWS, encoding="utf-8-sig"), width="stretch")
+        except Exception as e:  # noqa: BLE001
+            st.error(f"미리보기 실패: {e}")
+    else:
+        st.code(p.read_text(encoding="utf-8", errors="replace")[:30000], language="text")
+    st.caption("새 결과 폴더로 저장하려면 Segments > Lookup (CSV, DSL) 화면의 LOOKUP_DIR 을 바꿔 실행하세요.")
+
+
 def render():
     s = settings.load()
     root = settings.current_root()
@@ -27,15 +65,11 @@ def render():
     if not (root / "segment_maker" / "aa_segment_lookup.py").exists():
         st.warning("이 작업 폴더에 segment_maker/aa_segment_lookup.py 가 없습니다.")
         return
-    q = st.text_input("세그 id 또는 이름 키워드 (키워드는 쉼표로 여러 개, 모두 포함된 것만)", key="sl_q")
-    lim = st.number_input("검색 최대 건수", 10, 2000, 200, 10, key="sl_lim")
+    q = st.text_input("세그 id 또는 이름 키워드  :gray[키워드는 쉼표로 여러 개, 모두 포함된 것만]", key="sl_q",
+                      placeholder="예: [US], Visit   또는   s000000000_(세그 id)")
+    lim = st.number_input("검색 최대 건수  :gray[이름 키워드로 찾을 때만]", 10, 2000, 200, 10, key="sl_lim")
     if not q.strip():
-        dirs = workspace.lookup_dirs(root)
-        if dirs:
-            st.subheader("이 작업 폴더의 lookup 결과 폴더", divider="gray")
-            st.dataframe(pd.DataFrame([{"폴더": d.name, "파일 수": sum(1 for _ in d.glob('*.csv'))} for d in dirs]),
-                         hide_index=True, width="stretch")
-            st.caption("새 결과 폴더로 저장하려면 Segments > Lookup (CSV, DSL) 화면의 LOOKUP_DIR 을 바꿔 실행하세요.")
+        browse_lookup(root)
         return
     ids = SEG_ID_RE.findall(q)
     try:

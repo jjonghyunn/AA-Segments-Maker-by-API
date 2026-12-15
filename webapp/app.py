@@ -19,10 +19,10 @@ if str(WEBAPP) not in sys.path:
 import streamlit as st  # noqa: E402
 
 from core import nav, settings  # noqa: E402
-from core.paths import APP_VERSION, APP_VERSION_DATE  # noqa: E402
+from core.paths import APP_VERSION, COPYRIGHT  # noqa: E402
 from core.tools import MENUS, TOOLS  # noqa: E402
-from core.ui import running_banner, style  # noqa: E402
-from views import (dashboard, files, health, jobs_view, project_share, schedule, seg_lookup,  # noqa: E402
+from core.ui import copyright_footer, running_banner, style  # noqa: E402
+from views import (dashboard, files, health, jobs_view, project_share, schedule, seg_lookup, users,  # noqa: E402
                    seg_share, tool_page, workspaces)
 
 st.set_page_config(page_title="AA Segment Maker", page_icon=":material/segment:", layout="wide")
@@ -58,12 +58,25 @@ pages = {
     "Sharing": [P(seg_share.render, "Segment Share", "seg_share", ":material/share:"),
                 P(project_share.render, "Project Share / Owner", "project_share", ":material/admin_panel_settings:")],
     "Segments": [P(seg_lookup.render, "Segment Quick Lookup", "seg_lookup", ":material/search:")],
+    "Utils": [P(users.render, "AA Users", "users", ":material/group:")],
 }
 for m in MENUS:
     pages.setdefault(m, [])
     for t in TOOLS:
-        if t.menu == m:
+        if t.menu != m:
+            continue
+        if t.id in tool_page.MODE_PAGES:                              # 모드: 화면 맨 위에서 기본 / Campaign Main / Contents
+            pages[m].append(P(tool_page.mode_fn(t.id), t.title, t.id, t.icon))
+        elif t.id in tool_page.MODE_CHILD:
+            continue
+        elif t.id in tool_page.VARIANT_GROUPS:                          # 묶음: 화면 안에서 종류를 고른다
+            pages[m].append(P(tool_page.group_fn(t.id), tool_page.GROUP_TITLES[t.id], t.id, t.icon))
+        elif t.id not in tool_page.VARIANT_PARENT:
             pages[m].append(P(tool_page.page_fn(t.id), t.title, t.id, t.icon))
+
+# 사이드바 묶음 순서
+NAV_ORDER = ["", "Extract", "Segments", "Utils", "Sharing", "Date Ranges", "Panels"]
+pages = {k: pages[k] for k in NAV_ORDER if pages.get(k)} | {k: v for k, v in pages.items() if k not in NAV_ORDER and v}
 
 if Path.cwd().resolve() not in (WEBAPP.parent.resolve(), WEBAPP.resolve()):
     st.sidebar.warning(f"실행 위치가 도구 폴더가 아닙니다: {Path.cwd()}\n\nrun_web.py 로 실행하면 맞춰집니다.")
@@ -71,5 +84,5 @@ if Path.cwd().resolve() not in (WEBAPP.parent.resolve(), WEBAPP.resolve()):
 sidebar_root()
 nav_ = st.navigation(pages, expanded=True)
 running_banner()
-st.sidebar.caption(f"webapp {APP_VERSION} | {APP_VERSION_DATE}")
+copyright_footer(f"{COPYRIGHT} | Web UI {APP_VERSION}")
 nav_.run()

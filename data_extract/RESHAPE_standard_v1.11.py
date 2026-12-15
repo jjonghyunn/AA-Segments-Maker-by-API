@@ -1,6 +1,10 @@
-# RESHAPE_standard_v1.10.py
-# 2026-11-12  Jonghyun Park w/ Claude
-# updated: 2026-11-19 13:55  — load_category_rules docstring 의 제품명 예시를 중립 표현으로 교체
+# RESHAPE_standard_v1.11.py
+# 2026-12-15  Jonghyun Park w/ Claude
+# v1.11 (2026-12-15): **환율 기준 날짜 선택** — CURRENCY_DATE_MODE (기본 "cutoff" = v1.10 과 같은 값).
+#   · cutoff / site_end / site_start / site_cutoff / fixed / period_avg / month_avg 7가지
+#   · CURRENCY_CONSTANT_YOY=True 면 작년 행에도 올해 환율을 써서 YoY 에서 환율 효과를 뺀다 (모든 방식과 같이 쓸 수 있음)
+#   · cutoff 가 아니면 행마다 필요한 날짜를 모아 currency_csv_from_xecom.py 에 넘겨 currency.csv 에 날짜 열을 더한다
+#   · 찾는 날짜 환율이 없는 행은 종전처럼 rate=1.0 + 실행 끝 경고로 드러낸다
 # v1.10 (2026-11-12): **입력·출력 날짜 폴더 선택** — INPUT_DATE_DIR.
 #   · extract_data v5.1 의 OUTPUT_DATE_SUBDIR=True 로 output/<YYMMDD>/ 에 쌓인 추출물을 정제할 때,
 #     어느 날짜 폴더를 읽을지 상수로 고른다. 결과(_union_standard_*)도 같은 폴더에 쓴다.
@@ -10,7 +14,6 @@
 #   · 날짜 폴더를 안 쓰는 기존 사용처는 "latest" 여도 루트로 떨어지므로 v1.9 와 동작이 같다.
 #   · 하위 폴더(old/ 등)는 읽지 않는다 — 빼야 할 site 파일은 그 날짜 폴더의 old/ 로 옮기면 된다.
 #   ※ 정제 로직·출력 컬럼은 v1.9 와 동일.
-# 2026-09-23: currency.csv 자동 갱신 (AUTO_CURRENCY_CSV) — 입력에 revenue 가 있으면 정제 전에 currency_csv_from_xecom.py 로 sites_input 기준 환율을 받는다. 실패 시 기존 파일 사용.
 # (이전 버전 이력은 git history / GitHub Releases 참조 — 헤더에는 최근 2개 항목만 남긴다)
 #
 # ※ [LOCAL ONLY / 마이너] 단발성 union 정제용 로컬 도구.
@@ -78,7 +81,7 @@ import csv
 import re
 import sys
 from collections import defaultdict
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import yaml
@@ -171,6 +174,25 @@ AUTO_CURRENCY_KEYWORD = "revenue"    # 입력에 이 문자열(대소문자 무�
 #   예: 'Revenue', 'Revenue (KRW)', 'Total Revenue', 'revenue per visit' → 전부 매칭
 #       (정확히 'revenue' 일 필요 없음 — revenue 글자가 들어가면 됨)
 CURRENCY_METRIC_KEYWORD = "revenue"   # 부분일치(substring), 대소문자 무시
+
+# ─── 환율 기준 날짜 (v1.11) ─────────────────────────────────────────
+# 어느 날짜의 환율로 revenue 를 환산할지. 환율표의 날짜 열은 아래 자동 환율이 xe.com 에서 받아 채운다.
+#   "cutoff"      (기본) 전 site 를 cutoff 날짜(sites_input 의 max end_date)로 통일. 작년 행은 그 1년 전 (v1.10 과 같음)
+#   "site_end"    각 행의 end_date 환율
+#   "site_start"  각 행의 start_date 환율
+#   "site_cutoff" 각 site 가 끝난 차수의 cutoff 날짜 환율 (CURRENCY_CUTOFF_DATES 에서 end_date 이후 첫 날짜).
+#                 일찍 끝난 site 를 그 차수 환율로 고정할 때
+#   "fixed"       CURRENCY_FIXED_DATE 한 날짜. 작년 행은 그 1년 전
+#   "period_avg"  start_date ~ end_date 매일 환율의 평균 (날짜 수만큼 받으므로 느림)
+#   "month_avg"   end_date 가 속한 달의 매일 환율 평균 (월별 쪼개기 결과에 맞음. 느림)
+# 어제보다 뒤 날짜는 환율표가 아직 없어 어제 환율을 쓴다 (cutoff 방식은 종전대로 sites_input 날짜 그대로).
+CURRENCY_DATE_MODE = "cutoff"
+# "fixed" 일 때 기준일 (YYYY-MM-DD)
+CURRENCY_FIXED_DATE = ""
+# "site_cutoff" 일 때 차수별 cutoff 날짜들 (YYYY-MM-DD). 예: ["2026-11-09", "2026-11-16", "2026-11-23"]
+CURRENCY_CUTOFF_DATES: list[str] = []
+# True 면 작년(이전 연도) 행도 올해 환율로 환산 — YoY 에서 환율 효과를 뺀 실제 증감 (constant currency)
+CURRENCY_CONSTANT_YOY = False
 
 # ─── product category 분류 (v1.4) ──────────────────────────────────
 # panel/table/reportlet 이름에 아래 키워드가 있으면 제품코드를
@@ -271,7 +293,7 @@ def detect_dim_column(fieldnames) -> str:
     return ""
 
 
-def _auto_currency_csv(need_or_files) -> None:
+def _auto_currency_csv(need_or_files, dates=None) -> None:
     """(자동 환율) revenue 입력이 있으면 currency_csv_from_xecom.ensure_currency_csv() 로 currency.csv 갱신.
     need_or_files = True/False 또는 입력 CSV 경로 목록(본문에 AUTO_CURRENCY_KEYWORD 가 있는지 본다).
     도구가 없거나 받기에 실패하면 경고만 남기고 기존 currency.csv 로 진행한다 (정제는 멈추지 않는다)."""
@@ -305,7 +327,10 @@ def _auto_currency_csv(need_or_files) -> None:
         spec = importlib.util.spec_from_file_location("_currency_csv_from_xecom", tool)
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
-        mod.ensure_currency_csv(here, out_path=_P(CURRENCY_CSV))
+        if dates is None:
+            mod.ensure_currency_csv(here, out_path=_P(CURRENCY_CSV))
+        else:                      # v1.11: 필요한 날짜 열만 더 받는다 (2026-12-15 이전 도구면 TypeError → 아래 경고)
+            mod.ensure_currency_csv(here, out_path=_P(CURRENCY_CSV), dates=dates)
     except KeyboardInterrupt:
         raise
     except BaseException as e:   # SystemExit 포함 — 환율 실패로 정제를 멈추지 않는다
@@ -344,6 +369,105 @@ def load_currency_map(path: Path) -> dict[tuple[str, str], float]:
                     out[(site, year)] = float(val)
                 except ValueError:
                     pass
+    return out
+
+
+# ─── 환율 기준 날짜 (v1.11) ─────────────────────────────────────────
+FX_MODES = ("cutoff", "site_end", "site_start", "site_cutoff", "fixed", "period_avg", "month_avg")
+
+
+def _parse_day(text: str) -> date | None:
+    for fmt in ("%Y-%m-%d", "%y%m%d"):
+        try:
+            return datetime.strptime((text or "").strip(), fmt).date()
+        except ValueError:
+            pass
+    return None
+
+
+def _shift_year(d: date, n: int) -> date:
+    try:
+        return d.replace(year=d.year + n)
+    except ValueError:           # 2/29 → 2/28
+        return d.replace(year=d.year + n, day=28)
+
+
+def _days(a: date, b: date) -> list[date]:
+    return [a + timedelta(days=i) for i in range((b - a).days + 1)] if a <= b else []
+
+
+class FxPicker:
+    """행(start_date, end_date)마다 어느 날짜들의 환율을 평균할지 정하고 rate 를 돌려준다 (cutoff 방식 제외)."""
+
+    def __init__(self, camp_end: date):
+        self.camp_end = camp_end                           # 데이터에서 가장 늦은 end_date
+        self.last_day = date.today() - timedelta(days=1)   # 오늘 환율표는 아직 없다
+        self.table: dict[tuple[str, str], float] = {}
+        self.memo: dict[tuple[str, str], list[date]] = {}
+        self.fixed = _parse_day(CURRENCY_FIXED_DATE)
+        self.cutoffs = sorted(d for d in (_parse_day(x) for x in CURRENCY_CUTOFF_DATES) if d)
+        if CURRENCY_DATE_MODE == "fixed" and not self.fixed:
+            raise SystemExit("❌ CURRENCY_DATE_MODE='fixed' 인데 CURRENCY_FIXED_DATE (YYYY-MM-DD) 가 비었거나 잘못됨")
+        if CURRENCY_DATE_MODE == "site_cutoff" and len(self.cutoffs) != len(CURRENCY_CUTOFF_DATES or [None]):
+            raise SystemExit("❌ CURRENCY_DATE_MODE='site_cutoff' 인데 CURRENCY_CUTOFF_DATES 가 비었거나 "
+                             f"날짜 형식이 틀림: {CURRENCY_CUTOFF_DATES}")
+
+    def days(self, start: str, end: str) -> list[date]:
+        key = (start, end)
+        if key not in self.memo:
+            self.memo[key] = self._days_for(_parse_day(start), _parse_day(end))
+        return self.memo[key]
+
+    def _days_for(self, s: date | None, e: date | None) -> list[date]:
+        if e is None:
+            return []
+        s = s or e
+        # 작년 행이면 1. 연도 숫자가 아니라 간격으로 본다 (12/31 에 끝난 올해 site 를 작년으로 잡지 않게)
+        back = max(0, round((self.camp_end - e).days / 365.25))
+        if CURRENCY_CONSTANT_YOY and back:                      # 작년 행을 올해 같은 날짜로 옮겨 계산
+            s, e, back = _shift_year(s, back), _shift_year(e, back), 0
+        cap = self.last_day
+        mode = CURRENCY_DATE_MODE
+        if mode == "site_end":
+            return [min(e, cap)]
+        if mode == "site_start":
+            return [min(s, cap)]
+        if mode == "fixed":
+            return [min(_shift_year(self.fixed, -back), cap)]
+        if mode == "site_cutoff":
+            cand = [_shift_year(c, -back) for c in self.cutoffs]
+            return [min(next((c for c in cand if c >= e), cand[-1]), cap)]
+        if mode == "period_avg":
+            return _days(s, min(e, cap)) or [cap]
+        first = e.replace(day=1)                                # month_avg
+        last = (first + timedelta(days=32)).replace(day=1) - timedelta(days=1)
+        return _days(first, min(last, cap)) or [cap]
+
+    def rate(self, site: str, start: str, end: str) -> tuple[float | None, int, int]:
+        """(평균 환율 또는 None, 찾은 날짜 수, 필요한 날짜 수)"""
+        ds = self.days(start, end)
+        vals = [v for v in (self.table.get((site.lower(), d.isoformat())) for d in ds) if v is not None]
+        return (sum(vals) / len(vals) if vals else None), len(vals), len(ds)
+
+
+def load_currency_by_date(path: Path) -> dict[tuple[str, str], float]:
+    """(site 소문자, 'YYYY-MM-DD') → rate. 숫자가 아닌 값(#N/A 등)은 뺀다."""
+    out: dict[tuple[str, str], float] = {}
+    if not path.exists():
+        return out
+    with open(path, encoding="utf-8-sig", newline="") as f:
+        rows = list(csv.reader(f))
+    if not rows:
+        return out
+    cols = [(i, h.strip()) for i, h in enumerate(rows[0]) if re.match(r"^\d{4}-\d{2}-\d{2}$", h.strip())]
+    for row in rows[1:]:
+        if not row or not row[0].strip():
+            continue
+        for i, d in cols:
+            try:
+                out[(row[0].strip().lower(), d)] = float(row[i])
+            except (ValueError, IndexError):
+                pass
     return out
 
 
@@ -570,9 +694,26 @@ def process() -> int:
     has_revenue = any(CURRENCY_METRIC_KEYWORD in (r.get("metric") or "").lower() for r in rows)
     currency: dict[tuple[str, str], float] = {}
     apply_fx = APPLY_CURRENCY and has_revenue
-    fx_missing: dict[tuple[str, str], int] = {}   # v1.9: (site, 연도) -> 환율 못 찾아 1.0 먹은 행 수
-    if apply_fx:
+    fx_missing: dict[tuple[str, str], int] = {}   # v1.9: (site, 연도 또는 날짜) -> 환율 못 찾아 1.0 먹은 행 수
+    fx_partial: dict[str, int] = {}               # v1.11: 평균 방식에서 일부 날짜만 찾은 site -> 행 수
+    fx_mode = (CURRENCY_DATE_MODE or "cutoff").strip()
+    if fx_mode not in FX_MODES:
+        raise SystemExit(f"❌ CURRENCY_DATE_MODE 는 {', '.join(FX_MODES)} 중 하나여야 함: {CURRENCY_DATE_MODE!r}")
+    picker = None
+    if apply_fx and fx_mode != "cutoff":
+        rev_rows = [r for r in rows if CURRENCY_METRIC_KEYWORD in
+                    _normalize_metric((r.get("metric_origin") or r.get("metric") or "").strip()).lower()]
+        ends = [d for d in (_parse_day(r.get("end_date") or "") for r in rev_rows) if d]
+        picker = FxPicker(max(ends) if ends else date.today())
+        need = sorted({d for r in rev_rows for d in picker.days((r.get("start_date") or "").strip(),
+                                                                (r.get("end_date") or "").strip())})
+        print(f"[currency] 기준 = {fx_mode}" + (" + 작년도 올해 환율" if CURRENCY_CONSTANT_YOY else "")
+              + f" / 필요한 환율 날짜 {len(need)}개"
+              + (f" ({need[0]} ~ {need[-1]})" if need else ""))
+        _auto_currency_csv(True, dates=need)
+    elif apply_fx:
         _auto_currency_csv(True)   # apply_fx 블록 안 = revenue 있음
+    if apply_fx:
         currency = load_currency_map(CURRENCY_CSV)
         while not currency:
             print(f"\n[일시정지] revenue metric 이 있는데 환율 파일이 없습니다:")
@@ -582,7 +723,12 @@ def process() -> int:
                 print("  중단됨 (currency.csv 미제공).")
                 return 1
             currency = load_currency_map(CURRENCY_CSV)
-        print(f"[currency] {len(currency)} (site×year) entries — revenue 행에 환율 적용")
+        if picker is not None:
+            picker.table = load_currency_by_date(CURRENCY_CSV)
+        camp_fx_year = max((y for _, y in currency), default="")
+        if fx_mode == "cutoff":
+            print(f"[currency] {len(currency)} (site×year) entries — revenue 행에 환율 적용"
+                  + (f" (작년 행도 {camp_fx_year}년 환율)" if CURRENCY_CONSTANT_YOY else ""))
     elif APPLY_CURRENCY:
         print("[currency] revenue metric 없음 → 환율 적용 skip")
 
@@ -660,8 +806,19 @@ def process() -> int:
 
         # 환율 — revenue metric 에만 적용 (end_date 연도로 site×year rate lookup)
         rate = 1.0
-        if apply_fx and CURRENCY_METRIC_KEYWORD in metric.lower():
+        if picker is not None and CURRENCY_METRIC_KEYWORD in metric.lower():
+            got, n_have, n_need = picker.rate(site, start_date, end_date)
+            rate = got if got is not None else 1.0
+            if got is None:
+                ds = picker.days(start_date, end_date)
+                k = (site.lower(), ds[0].isoformat() if ds else "")
+                fx_missing[k] = fx_missing.get(k, 0) + 1
+            elif n_have < n_need:
+                fx_partial[site.lower()] = fx_partial.get(site.lower(), 0) + 1
+        elif apply_fx and CURRENCY_METRIC_KEYWORD in metric.lower():
             year = end_date[:4] if end_date else ""
+            if CURRENCY_CONSTANT_YOY and year and year < camp_fx_year:
+                year = camp_fx_year
             rate = (currency.get((site.lower(), year))
                     or currency.get((site, year))
                     or 1.0)
@@ -760,9 +917,12 @@ def process() -> int:
     if fx_missing:
         print(f"\n  \u26a0 환율 미조회로 rate=1.0 적용 (현지통화 그대로 나감 — 확인 필요):")
         for (s_, y_), n_ in sorted(fx_missing.items()):
-            print(f"      site={s_}  연도={y_ or '(end_date 없음)'}  {n_} rows")
+            print(f"      site={s_}  {'연도' if len(y_) == 4 else '날짜'}={y_ or '(end_date 없음)'}  {n_} rows")
         print(f"    -> {CURRENCY_CSV.name} 에 해당 연도(YYYY-MM-DD 헤더) 열이 있는지 확인할 것. "
               f"prior 기간이 전년으로 넘어간 경우 자주 발생한다.")
+    if fx_partial:
+        print("\n  ⚠ 일부 날짜 환율이 없어 있는 날짜만 평균한 site: "
+              + ", ".join(f"{k}({v}행)" for k, v in sorted(fx_partial.items())))
 
     # v1.5: 정제 metric 을 열로 올린 wide union 추가 출력
     _write_wide(out_rows, out_headers, io_dir, ts)

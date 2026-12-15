@@ -32,7 +32,8 @@ def render():
         return
     if "share_ids" in st.session_state and "ss_ids" not in st.session_state:
         st.session_state["ss_ids"] = st.session_state.pop("share_ids")
-    txt = st.text_area("세그 id (아무 형식으로 붙여 넣어도 id 만 골라냄)", key="ss_ids", height=160)
+    txt = st.text_area("세그 id  :gray[아무 형식으로 붙여 넣어도 id 만 골라냄]", key="ss_ids", height=160,
+                       placeholder="예:\ns000000000_(세그 id)\nlookup CSV 내용, AA 주소를 통째로 붙여도 됩니다")
     ids = list(dict.fromkeys(SEG_ID_RE.findall(txt)))
     users = st.multiselect("공유할 팀원", list(team), default=list(team), key="ss_users",
                            format_func=lambda u: settings.team_label(u, team))

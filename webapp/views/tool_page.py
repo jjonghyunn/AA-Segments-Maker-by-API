@@ -10,20 +10,120 @@
 """
 from __future__ import annotations
 
+from dataclasses import replace
+import re
 from pathlib import Path
 
 import streamlit as st
 
-from core import scriptmeta, settings
+from core import argdocs, scriptmeta, settings, sites
+from core.safety import US_SPLIT_LAST_OLD
 from core.fileedit import csv_editor, text_editor
 from core.runpanel import next_steps, run_panel
 from core.tools import BY_ID, Tool
 from core.ui import chips, kind_chip, page_header
 
 
+def us_rs_note(meta, root: Path):
+    """US 세그 만들기: 스크립트가 쓰는 AA R/S 이름을 site_registry 의 us_old / us 와 대조해 안내."""
+    c = meta.consts.get("DEFAULT_RSID")
+    rs = str(c.value) if c and c.literal else "(DEFAULT_RSID 를 읽지 못함)"
+    old, new = sites.rsid_of("us_old", root), sites.rsid_of("us", root)
+    if rs == old:
+        kind = f"**구 US AA R/S** (site_registry 의 `us_old`, {US_SPLIT_LAST_OLD} 까지 데이터)"
+    elif rs == new:
+        kind = "**신 US AA R/S** (site_registry 의 `us`)"
+    else:
+        kind = "site_registry 의 us_old / us 와 다른 AA R/S"
+    st.info(f"이 도구가 만드는 세그의 AA R/S: `{rs}` = {kind}.\n\n"
+            f"US 는 AA R/S 가 2개입니다: 구 `{old or '-'}` (us_old, ~ {US_SPLIT_LAST_OLD}), 신 `{new or '-'}` (us). "
+            "다른 AA R/S 로 만들려면 아래 기타 설정의 `DEFAULT_RSID` 를 바꾸세요.", icon=":material/info:")
+
+
 def resolve(tool: Tool, root: Path | None = None) -> tuple[Path | None, list[Path]]:
     root = root or settings.current_root()
     return scriptmeta.latest(root / tool.folder, tool.pattern)
+
+
+# 설정 칸 짧은 설명 + 칸 안 예시 글씨 (클릭하면 사라짐). 빈 목록 [] 상수도 여기 있으면 한 줄에 하나씩 칸으로 그린다
+CONST_DOCS: dict[str, tuple[str, str]] = {
+    "SITES_FILTER": ("이 site_code 만, 한 줄에 하나씩. 비우면 전부", "예:\nuk\nfr"),
+    "REQUIRED_PANEL_KEYWORDS": ("이름에 이 글자가 든 패널만, 한 줄에 하나씩 (하나라도 맞으면). 비우면 전부",
+                                "예:\n[Global]\n[US]"),
+    "REQUIRED_TABLE_KEYWORDS": ("이름에 이 글자가 든 표만, 한 줄에 하나씩 (하나라도 맞으면). 비우면 전부",
+                                "예:\nVisit\nOrder"),
+    "EXCLUDE_OUTPUT_COLUMNS": ("결과 CSV 에서 뺄 열 이름, 한 줄에 하나씩 (대소문자 무시). 비우면 전부 남김",
+                               "예:\nPanel name\nvalue_n\nreportlet"),
+    "DIM_EXCLUDE_VALUES": ("이 값인 디멘션 행은 뺌, 한 줄에 하나씩. 비우면 전부 남김",
+                           "예:\nUnspecified\nnull"),
+    "BREAKDOWN_DIMENSIONS": ("쪼갤 차원 id 순서, 한 줄에 하나씩. 비우면 표에 걸린 차원을 알아서 찾음",
+                             "예:\nvariables/product\nvariables/evar5"),
+}
+
+
+# 드라이브 경로, ./ ../ 상대 경로, \\서버 경로, 또는 파일 확장자로 끝나는 글자 (정규식 상수 \b... 는 제외)
+_PATH_LIKE = re.compile(r"^(?:[A-Za-z]:[\\/]|\.{1,2}[\\/]|\\\\)|\.(?:csv|xlsx|json|txt|dsl)$", re.I)
+
+
+def _looks_like_path(v: str) -> bool:
+    return bool(v) and bool(_PATH_LIKE.search(v.strip()))
+
+
+def resolve_path_src(src: str, script: Path, consts: dict | None = None, _depth: int = 0) -> Path | None:
+    """상수 원래 글자(코드)를 실제 경로로. Path(__file__).resolve().parent(.parent...) / "a",
+    다른 상수를 거친 SCRIPT_DIR / "output", 글자 경로를 읽는다"""
+    src = (src or "").strip()
+    m = re.match(r"^([A-Z][A-Z0-9_]*)\s*(/.*)?$", src)
+    if m and consts and m.group(1) in consts and _depth < 5:
+        base = resolve_path_src(consts[m.group(1)].src, script, consts, _depth + 1)
+        if base is None:
+            return None
+        for part in re.findall(r"""["']([^"']+)["']""", m.group(2) or ""):
+            if "%" in part or "{" in part:     # 실행 때 정해지는 날짜 폴더 등은 그 위까지만
+                break
+            base = base / part
+        return base
+    import ast
+    try:
+        v = ast.literal_eval(src)
+        if isinstance(v, str) and v:
+            q = Path(v)
+            return q if q.is_absolute() else script.parent / q
+    except Exception:  # noqa: BLE001
+        pass
+    if "__file__" not in src:
+        return None
+    base = script.resolve()
+    tail = src.split("__file__", 1)[1]
+    head, _, rest = tail.partition("/")
+    for _ in range(head.count(".parent")):
+        base = base.parent
+    for part in re.findall(r"""["']([^"']+)["']""", rest):
+        if "%" in part or "{" in part:
+            break
+        base = base / part
+    return base
+
+
+def folder_button(col, path: Path | None, key: str):
+    """경로 옆 '폴더 열기'. 파일이면 그 파일이 있는 폴더, 없는 폴더면 있는 데까지 올라가 연다 (이 PC 탐색기)"""
+    if path is None:
+        return
+    target = path if path.suffix == "" else path.parent
+    near = target
+    while not near.exists() and near != near.parent:
+        near = near.parent
+    tip = str(target) + ("" if target.exists() else f"\n\n아직 없는 폴더라 있는 위치까지 엽니다: {near}")
+    if col.button("폴더 열기", key=key, icon=":material/folder_open:", help=tip, width="stretch"):
+        import os
+        os.startfile(near)  # noqa: S606
+
+
+# 몇 개 중 하나를 고르는 글자 상수 → 버튼. (값, 화면 이름) 순서, 짧은 설명
+CONST_CHOICES: dict[str, tuple[list[tuple[str, str]], str]] = {
+    "BREAKDOWN_ROWS_MODE": ([("include", "총계 + 쪼갠 행"), ("exclude", "총계만"), ("only", "쪼갠 행만")],
+                            "추출 결과의 총계 행과 breakdown 행 중 무엇을 남길지. 둘 다 남기면 합산할 때 이중집계 주의"),
+}
 
 
 def const_inputs(meta: scriptmeta.Meta, names: list[str], key: str) -> dict[str, str]:
@@ -41,14 +141,44 @@ def const_inputs(meta: scriptmeta.Meta, names: list[str], key: str) -> dict[str,
             if v != c.value:
                 sets[n] = repr(v)
             continue
+        ch = CONST_CHOICES.get(n)
+        if ch and c.literal and isinstance(c.value, str) and c.value in {v for v, _ in ch[0]}:
+            names_ = dict(ch[0])
+            v = st.segmented_control(f"{label}  :gray[{ch[1]}]", list(names_), format_func=names_.get,
+                                     default=c.value, key=f"c_{key}_{n}", selection_mode="single",
+                                     help=help_ or None)
+            v = c.value if v is None else v
+            if v != c.value:
+                sets[n] = repr(v)
+            continue
+        cd = CONST_DOCS.get(n)
+        if c.literal and isinstance(c.value, list) and all(isinstance(x, str) for x in c.value) \
+                and (c.value or cd):
+            # 글자 목록은 한 줄에 하나씩 (따옴표, 대괄호 없이)
+            lab = label + (f"  :gray[{cd[0]}]" if cd else "  :gray[한 줄에 하나씩]")
+            v = st.text_area(lab, value="\n".join(c.value), key=f"c_{key}_{n}", help=help_ or None,
+                             height=76, placeholder=(cd[1] if cd else None))
+            new_list = [x.strip() for x in v.splitlines() if x.strip()]
+            if new_list != c.value:
+                sets[n] = repr(new_list)
+            continue
         if c.literal and isinstance(c.value, str) and not multi:
-            v = st.text_input(label, value=c.value, key=f"c_{key}_{n}", help=help_ or None)
+            if _looks_like_path(c.value):
+                ca, cb = st.columns([5, 1], vertical_alignment="bottom")
+                v = ca.text_input(label, value=c.value, key=f"c_{key}_{n}", help=help_ or None)
+                folder_button(cb, resolve_path_src(repr(v), meta.path, meta.consts), f"open_{key}_{n}")
+            else:
+                v = st.text_input(label, value=c.value, key=f"c_{key}_{n}", help=help_ or None)
             if v != c.value:
                 sets[n] = repr(v)
             continue
         if multi:
             v = st.text_area(label, value=c.src, key=f"c_{key}_{n}", help=help_ or None,
                              height=min(220, 40 + 22 * c.src.count("\n")))
+        elif c.is_path:
+            ca, cb = st.columns([5, 1], vertical_alignment="bottom")
+            v = ca.text_input(label, value=c.src, key=f"c_{key}_{n}", help=help_ or None)
+            folder_button(cb, resolve_path_src(v, meta.path, meta.consts), f"open_{key}_{n}")
         else:
             v = st.text_input(label, value=c.src, key=f"c_{key}_{n}", help=help_ or None)
         if v.strip() != c.src.strip():
@@ -56,38 +186,357 @@ def const_inputs(meta: scriptmeta.Meta, names: list[str], key: str) -> dict[str,
     return sets
 
 
+# Reshape 환율 기준 날짜 (RESHAPE_standard v1.11 CURRENCY_DATE_MODE). 앞 셋만 늘 보이고 나머지는 '더 많은 옵션 보기'
+FX_MODE_CONST = "CURRENCY_DATE_MODE"
+FX_FIXED_CONST, FX_CUTOFFS_CONST, FX_YOY_CONST = "CURRENCY_FIXED_DATE", "CURRENCY_CUTOFF_DATES", "CURRENCY_CONSTANT_YOY"
+FX_OWNED = [FX_MODE_CONST, FX_FIXED_CONST, FX_CUTOFFS_CONST, FX_YOY_CONST]
+FX_BASIC = [("cutoff", "cutoff 날짜로 통일"), ("site_end", "site 별 종료일"), ("site_start", "site 별 시작일")]
+FX_MORE = [("site_cutoff", "site 가 끝난 차수의 cutoff"), ("fixed", "날짜 직접 지정"),
+           ("period_avg", "기간 평균"), ("month_avg", "월 평균")]
+FX_NOTES = {
+    "cutoff": "모든 site 를 sites_input 의 가장 늦은 end_date 환율로 바꿉니다. 작년 값은 그 1년 전 환율.",
+    "site_end": "각 site 의 end_date 환율. 작년 값은 작년 end_date 환율.",
+    "site_start": "각 site 의 start_date 환율. 작년 값은 작년 start_date 환율.",
+    "site_cutoff": "일찍 끝난 site 는 끝난 차수의 cutoff 환율로 둡니다. end_date 당일이나 그 뒤 첫 cutoff 날짜를 씁니다.",
+    "fixed": "모든 site 를 이 날짜 환율로 바꿉니다. 작년 값은 그 1년 전 환율.",
+    "period_avg": "start_date 부터 end_date 까지 매일 환율의 평균.",
+    "month_avg": "end_date 가 속한 달의 매일 환율 평균. 월별로 쪼개 뽑은 결과에 맞습니다.",
+}
+FX_SLOW = {"period_avg", "month_avg"}
+_DAY_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def _bad_day(text: str) -> bool:
+    from datetime import date
+    try:
+        return not _DAY_RE.match(text) or not date.fromisoformat(text)
+    except ValueError:
+        return True
+
+
+def fx_inputs(meta: scriptmeta.Meta, key: str) -> tuple[dict[str, str], list[str]]:
+    """환율 기준 날짜. ({상수: 새 값 글자}, [실행을 막을 이유])"""
+    sets, stop = {}, []
+    cur = _const(meta, FX_MODE_CONST, "cutoff")
+    yoy0 = bool(_const(meta, FX_YOY_CONST, False))
+    with st.container(border=True):
+        st.markdown("**환율 기준 날짜**  :gray[revenue 를 어느 날 환율로 USD 로 바꿀지]")
+        slot = st.container()
+        more = st.toggle("더 많은 옵션 보기", value=yoy0 or cur in dict(FX_MORE), key=f"fxmore_{key}")
+        names = dict(FX_BASIC + (FX_MORE if more else []))
+        k = f"fxmode_{key}"
+        if st.session_state.get(k) not in names:      # 옵션을 접으면 숨은 방식은 기본으로 돌아간다
+            st.session_state[k] = cur if cur in names else "cutoff"
+        mode = slot.segmented_control("환율 기준 날짜", list(names), format_func=names.get, key=k,
+                                      selection_mode="single", label_visibility="collapsed") or \
+            (cur if cur in names else "cutoff")
+        with slot:
+            _small(FX_NOTES[mode], BD_NOTE_COLOR)
+            if mode in FX_SLOW:
+                _small("날짜 수만큼 xe.com 에서 받습니다. 하루에 2초쯤이라 한 달이면 1분, 작년까지 있으면 2분쯤 걸립니다. "
+                       "한 번 받은 날짜는 다시 받지 않습니다.", BD_WARN_COLOR)
+            if mode == "fixed":
+                d0 = _const(meta, FX_FIXED_CONST, "")
+                d = st.text_input("기준일", value=d0, key=f"fxday_{key}", placeholder="예: 2026-11-30").strip()
+                if _bad_day(d):
+                    stop.append("환율 기준일을 2026-11-30 처럼 넣어 주세요.")
+                if d != d0:
+                    sets[FX_FIXED_CONST] = repr(d)
+            if mode == "site_cutoff":
+                c0 = _const(meta, FX_CUTOFFS_CONST, [])
+                t = st.text_area("차수별 cutoff 날짜  :gray[한 줄에 하나씩]", value="\n".join(c0), height=100,
+                                 key=f"fxcut_{key}", placeholder="예:\n2026-11-09\n2026-11-16\n2026-11-23")
+                days = [x.strip() for x in t.splitlines() if x.strip()]
+                if not days or any(_bad_day(x) for x in days):
+                    stop.append("차수별 cutoff 날짜를 한 줄에 하나씩 2026-11-09 처럼 넣어 주세요.")
+                if days != c0:
+                    sets[FX_CUTOFFS_CONST] = repr(days)
+        yoy = st.toggle("작년 값도 올해 환율로  :gray[YoY 에서 환율 영향을 뺌. 위 방식과 같이 쓸 수 있음]",
+                        value=yoy0, key=f"fxyoy_{key}") if more else False
+    if mode != cur:
+        sets[FX_MODE_CONST] = repr(mode)
+    if yoy != yoy0:
+        sets[FX_YOY_CONST] = repr(yoy)
+    return sets, stop
+
+
+def currency_args(root: Path, key: str) -> list[str]:
+    """currency_csv_from_xecom.py 는 argparse 없이 '<추출 폴더> [--force]' 를 받는다 (없으면 입력을 기다림)."""
+    from core import workspace
+    st.subheader("입력", divider="gray")
+    cands = [root / "data_extract"] + [w.path for w in workspace.list_workspaces(root) if w.path != root / "data_extract"]
+    cands = [p for p in cands if (p / "sites_input.csv").exists()]
+    if not cands:
+        st.warning("sites_input.csv 가 있는 추출 폴더가 없습니다.")
+        st.stop()
+    folder = st.selectbox("추출 폴더  :gray[이 폴더의 sites_input.csv 기준, 결과도 이 폴더에]", cands, key=f"cur_{key}",
+                          format_func=lambda p: str(p.relative_to(root)) if p.is_relative_to(root) else str(p),
+                          help="sites_input.csv 의 가장 늦은 end_date 가 기준일입니다. 그날과 1년 전 환율을 받아 "
+                               "이 폴더에 currency.csv 로 저장합니다.")
+    force = st.checkbox("이미 있어도 다시 받기  :gray[같은 날짜로 받아 둔 게 있어도]", key=f"curf_{key}")
+    return [str(folder)] + (["--force"] if force else [])
+
+
+_EX_QUOTED = re.compile(r"예\s*[:)]\s*'([^']+)'")
+_DEFAULT_IN_HELP = re.compile(r"default\s+([^\s,)]+)")
+_EX_PLAIN = re.compile(r"예\s*:\s*([^\s(]+)")
+
+
+def _example_of(a) -> str:
+    """입력 칸 안내 글씨 (클릭하면 사라짐). 스크립트 help 의 '예: ...' > metavar > 기본값 순"""
+    m = _EX_QUOTED.search(a.help or "") or _EX_PLAIN.search(a.help or "")
+    if m:
+        return "예: " + m.group(1).rstrip(".,")
+    m = _DEFAULT_IN_HELP.search(a.help or "")
+    if m:
+        return f"비우면 {m.group(1)}"
+    if a.metavar:
+        return a.metavar
+    if a.default not in (None, "", [], False):
+        return f"비우면 {a.default}"
+    return ""
+
+
+def _arg_widget(a, d: argdocs.ArgDoc, key: str) -> list[str]:
+    """인자 1개를 그리고 명령줄 조각을 돌려준다. 제목 옆 회색 = 짧은 설명, ? = 긴 설명."""
+    label = d.title + (f"  :gray[{d.short}]" if d.short else "")
+    extra = a.help if a.help and d is argdocs.ARG_DOCS.get(a.dest) and a.help not in d.long else ""
+    h = "\n\n".join(x for x in [d.long, (f"스크립트 설명: {extra}" if extra else ""),
+                                 (f"비우면: {a.default}" if a.default not in (None, "", [], False) else "")] if x)
+    k = f"a_{key}_{a.name}"
+    ph = d.placeholder or _example_of(a)
+    if a.action in ("store_true", "store_false"):
+        return [a.name] if st.toggle(label, key=k, help=h or None) else []
+    multi = a.action == "append" or a.nargs in ("+", "*")
+    if a.choices:
+        v = st.selectbox(label, ["", *[str(x) for x in a.choices]], key=k, help=h or None)
+    elif multi and d.split == "line":
+        v = st.text_area(label, key=k, help=h or None, height=76, placeholder=ph or None)
+    else:
+        v = st.text_input(label, key=k, help=h or None, placeholder=ph or None)
+    v = v.strip()
+    if not v:
+        return []
+    vals = argdocs.split_values(v, d.split) if multi else [v]
+    if a.positional:
+        return vals
+    if a.action == "append":
+        return [x for val in vals for x in (a.name, val)]
+    return [a.name, *vals]
+
+
+# breakdown 단계 스위치 (extract_data 계열). 단계 n 은 n-1 이 켜져 있어야 켤 수 있다
+BD_DEPTH_ARG = "--breakdown-max-depth"
+BD_LEVELS = [("--limit-bd", "LIMIT_BD", "bd1"), ("--limit-bd2", "LIMIT_BD2", "bd2"),
+             ("--limit-bd3", "LIMIT_BD3", "bd3"), ("--limit-bd4", "LIMIT_BD4", "bd4 이상")]
+BD_PARENT_ARG = "--no-parent-rows"
+BD_SLOW_FROM = 3                 # 이 단계부터 켜면 느려질 수 있다고 경고
+SMALL_TEXT_SIZE = "0.7rem"       # 안내, 주의 문구 글씨 크기 (본문 1rem 기준 7할)
+BD_NOTE_COLOR = "#808495"        # 회색 안내
+BD_WARN_COLOR = "#b26a00"        # 주황 주의
+
+
+def _small(text: str, color: str):
+    import html
+    st.markdown(f'<div style="font-size:{SMALL_TEXT_SIZE};color:{color};line-height:1.4;margin:-4px 0 6px">'
+                f"{html.escape(text)}</div>", unsafe_allow_html=True)
+BD_EXTRA_ARGS = ["--breakdown-top-n", "--breakdown-dims"]
+
+
+def _const(meta: scriptmeta.Meta, name: str, default):
+    c = meta.consts.get(name)
+    return c.value if c is not None and c.literal else default
+
+
+def breakdown_inputs(meta: scriptmeta.Meta, key: str) -> list[str]:
+    """bd1 ~ bd4 켜기/끄기 + 단계별 최대 행 수. 스크립트 기본과 달라진 것만 명령줄로 돌려준다."""
+    names = {a.name: a for a in meta.args}
+    enabled = bool(_const(meta, "BREAKDOWN_ENABLED", True))
+    depth = int(_const(meta, "BREAKDOWN_MAX_DEPTH", -1))
+    base = 0 if not enabled else (len(BD_LEVELS) if depth < 0 else min(depth, len(BD_LEVELS)))
+    out = []
+    st.markdown("**Breakdown 단계**  :gray[행 차원을 몇 단계까지 쪼갤지. 아래 단계는 위 단계가 켜져야 켤 수 있습니다]")
+    _small("켠 단계는 '최대' 입니다. 워크스페이스 표가 실제로 그만큼 쪼개져 있어야 뽑힙니다. "
+           "예: bd4 까지 켜도 표가 차원 1개 + breakdown 1개뿐이면 bd1 까지만 나옵니다.", BD_NOTE_COLOR)
+    if not enabled:
+        st.caption("스크립트의 BREAKDOWN_ENABLED 가 꺼져 있습니다. 쪼개려면 위 '기타 설정' 에서 먼저 켜세요.")
+    on_prev, deepest = enabled, 0
+    for i, (arg, cname, label) in enumerate(BD_LEVELS, start=1):
+        if arg not in names:
+            continue
+        k = f"bd_{key}_{i}"
+        st.session_state.setdefault(k, i <= base)
+        if not on_prev:
+            st.session_state[k] = False          # 윗 단계가 꺼지면 아래 단계도 같이 꺼진다
+        c1, c2 = st.columns([1, 2])
+        with c1:
+            on = st.toggle(label, key=k, disabled=not on_prev,
+                           help=None if on_prev or i == 1 else f"bd{i - 1} 을 먼저 켜세요")
+        cap_default = int(_const(meta, cname, 0) or 0)
+        with c2:
+            if on:
+                cap = st.number_input(f"{label} 최대 행 수  :gray[부모 1개당, 0 = 무제한]", min_value=0,
+                                      value=cap_default, step=5, key=f"bdcap_{key}_{i}")
+                if cap != cap_default:
+                    out += [arg, str(int(cap))]
+        if on:
+            deepest = i
+        on_prev = on
+    if deepest >= BD_SLOW_FROM:
+        _small(f"⚠ bd{BD_SLOW_FROM} 이상은 단계마다 호출 수가 곱으로 늘어 엄청나게 느려질 수 있습니다. "
+               "꼭 필요할 때만 켜고, 먼저 미리 세기(estimate)로 시간을 확인하세요.", BD_WARN_COLOR)
+    want = -1 if deepest == len(BD_LEVELS) else deepest
+    have = depth if depth < 0 or depth > len(BD_LEVELS) else base
+    if have > len(BD_LEVELS) and deepest == len(BD_LEVELS):
+        want = have                             # 스크립트가 bd5 이상까지면 bd4 이상 켬 = 그대로
+    if enabled and BD_DEPTH_ARG in names and want != have:
+        out += [BD_DEPTH_ARG, str(want)]
+    if deepest and BD_PARENT_ARG in names:
+        parent_default = bool(_const(meta, "INCLUDE_PARENT_ROWS", True))
+        keep = st.toggle("총계 행도 같이  :gray[끄면 쪼갠 행만 남깁니다. 속도는 같음]", value=parent_default,
+                         key=f"bdpar_{key}")
+        if not keep and parent_default:
+            out.append(BD_PARENT_ARG)
+    return out
+
+
+# 연도 스위치 (--year-offsets). 0 = 올해, -1 = 작년 ...
+YEAR_ARG, YEAR_CONST = "--year-offsets", "YEAR_OFFSETS"
+YEAR_CHOICES = [(0, "올해"), (-1, "작년"), (-2, "2년 전")]   # 그보다 옛날은 AA R/S 보존 기간 밖일 수 있어 뺌
+# 직전 구간 스위치 (--prior-offsets). 0 = 본기간, -1 = 바로 앞 같은 길이 구간 ...
+PRIOR_ARG, PRIOR_CONST = "--prior-offsets", "PRIOR_OFFSETS"
+PRIOR_CHOICES = [(0, "본기간"), (-1, "직전 구간"), (-2, "그 앞 구간")]
+# 동시 site 수 (--site-workers) + 이 PC 기준 권장값 버튼
+SITEW_ARG, SITEW_CONST = "--site-workers", "SITE_WORKERS"
+# 위 스위치가 맡는 상수는 '설정' 칸에서 뺀다 (같은 값을 두 군데서 고치지 않게)
+# 기간 쪼개기 (--period-split) 셋 중 하나 + 일별일 때 시간대 방식 (--daily-time-mode)
+PSPLIT_ARG, PSPLIT_CONST = "--period-split", "PERIOD_SPLIT"
+PSPLIT_CHOICES = [("", "전체 기간"), ("monthly", "월별"), ("daily", "일별")]
+DTM_ARG, DTM_CONST = "--daily-time-mode", "DAILY_TIME_MODE"
+DTM_CHOICES = [("continuous", "연속 한 구간"), ("repeat", "매일 같은 시간대")]
+PSPLIT_ALIASES = ["--monthly", "--no-monthly"]      # 구 별칭. 위 버튼과 같은 일이라 화면에서 뺀다
+ARG_OWNED_CONSTS = {YEAR_ARG: YEAR_CONST, PRIOR_ARG: PRIOR_CONST, SITEW_ARG: SITEW_CONST, PSPLIT_ARG: PSPLIT_CONST, DTM_ARG: DTM_CONST}
+
+
+def period_inputs(meta: scriptmeta.Meta, key: str, has_dtm: bool) -> list[str]:
+    cur = str(_const(meta, PSPLIT_CONST, "") or "").lower()
+    vals = [v for v, _ in PSPLIT_CHOICES]
+    labels = dict(PSPLIT_CHOICES)
+    pick = st.segmented_control(
+        "기간 쪼개기  :gray[총기간을 조각으로 나눠 조각마다 뽑습니다]", vals, format_func=lambda v: labels[v],
+        default=cur if cur in vals else "", key=f"ps_{key}", selection_mode="single",
+        help="전체 기간 = 시작일부터 종료일까지 한 번에. 월별 = 달력 월마다. 일별 = 하루마다 (날짜 수만큼 호출이 늘어 오래 걸립니다. "
+             "미리 세기(estimate)로 먼저 확인하세요)")
+    pick = cur if pick is None else pick
+    out = [PSPLIT_ARG, pick or "none"] if pick != cur else []
+    if pick == "daily" and has_dtm:
+        cur_m = str(_const(meta, DTM_CONST, "continuous") or "continuous")
+        mlabels = dict(DTM_CHOICES)
+        m = st.segmented_control(
+            "시각 구간 해석  :gray[sites_input 에 시작, 종료 시각이 있을 때만 의미 있음]", [v for v, _ in DTM_CHOICES],
+            format_func=lambda v: mlabels[v], default=cur_m if cur_m in mlabels else "continuous",
+            key=f"dtm_{key}", selection_mode="single",
+            help="연속 한 구간 = 시작일 시작시각 ~ 종료일 종료시각을 하루씩 자름. 매일 같은 시간대 = 날마다 그 시간대만")
+        m = cur_m if m is None else m
+        if m != cur_m:
+            out += [DTM_ARG, m]
+    return out
+
+
+def offset_inputs(meta: scriptmeta.Meta, key: str, arg: str, const: str, choices, title: str,
+                  note_on: str) -> list[str]:
+    """정수 목록 인자(0,-1 ...)를 켜고 끄는 스위치로. 스크립트 기본과 다를 때만 명령줄로"""
+    cur = _const(meta, const, [0])
+    cur = [int(x) for x in cur] if isinstance(cur, (list, tuple)) else [0]
+    st.markdown(title)
+    cols = st.columns(len(choices))
+    picked = []
+    for (off, label), c in zip(choices, cols):
+        with c:
+            if st.toggle(label, value=off in cur, key=f"off_{key}_{arg}_{off}",
+                         help=None if off == 0 else note_on):
+                picked.append(off)
+    extra = [x for x in cur if x not in {o for o, _ in choices}]
+    if extra:
+        st.caption(f"스크립트에 위 스위치 밖의 값도 있습니다: {extra} (그대로 같이 넘깁니다)")
+        picked += extra
+    if not picked:
+        st.warning("하나 이상 켜세요. 지금은 스크립트 기본값으로 뽑습니다.")
+        return []
+    if sorted(picked) == sorted(cur):
+        return []
+    return [arg, ",".join(str(x) for x in sorted(picked, reverse=True))]
+
+
+def site_workers_input(meta: scriptmeta.Meta, key: str) -> list[str]:
+    from core import pcinfo
+    from core.ui import jm
+    default = int(_const(meta, SITEW_CONST, 4) or 4)
+    k, kw = f"sw_{key}", f"swwhy_{key}"
+    st.session_state.setdefault(k, 0)
+
+    def _measure():
+        rec, why = pcinfo.recommend(default, jm())
+        st.session_state[k] = rec
+        st.session_state[kw] = (rec, why)
+
+    c1, c2 = st.columns([2, 1])
+    with c1:
+        n = st.number_input(f"동시 site 수  :gray[0 = 스크립트 기본 {default}]", 0, pcinfo.MAX_WORKERS, key=k,
+                            help="한 번에 같이 뽑는 site 수. 크면 빨라지지만 AA 가 요청 과다로 거절할 수 있습니다.")
+    with c2:
+        st.button("이 PC 기준 권장값 넣기", key=f"swbtn_{key}", on_click=_measure,
+                  help="남은 메모리, CPU 수, 최근 추출 기록의 AA 거절(요청 과다)을 보고 권장값을 넣습니다. "
+                       "1초 안쪽, AA 는 안 부릅니다.")
+    if kw in st.session_state:
+        rec, why = st.session_state[kw]
+        st.caption(f"권장 {rec}: " + " | ".join(why))
+    return [SITEW_ARG, str(int(n))] if n and n != default else []
+
+
 def arg_inputs(meta: scriptmeta.Meta, tool: Tool, key: str) -> list[str]:
     out = []
     hide = {tool.apply_flag, "-h", "--help", *tool.hidden_args}
+    names = {a.name for a in meta.args}
+    bd_mode = BD_DEPTH_ARG in names and BD_LEVELS[0][0] in names
+    if bd_mode:
+        hide |= {BD_DEPTH_ARG, BD_PARENT_ARG, *(x[0] for x in BD_LEVELS)}
+    if PSPLIT_ARG in names:
+        hide |= {PSPLIT_ARG, DTM_ARG, *PSPLIT_ALIASES}
+        with st.container(border=True):
+            out += period_inputs(meta, key, DTM_ARG in names)
+    if YEAR_ARG in names:
+        hide.add(YEAR_ARG)
+        with st.container(border=True):
+            out += offset_inputs(meta, key, YEAR_ARG, YEAR_CONST, YEAR_CHOICES,
+                                 "**뽑을 연도**  :gray[sites_input 날짜를 연도만 옮겨 같은 기간을 뽑습니다. 여러 개 켜면 연도별로 따로]",
+                                 "파일 이름에 _y(연도) 가 붙습니다. 옛날 연도는 site 마다 AA R/S 보존 기간이 달라 빈 결과가 나올 수 있습니다")
+    if PRIOR_ARG in names:
+        hide.add(PRIOR_ARG)
+        with st.container(border=True):
+            out += offset_inputs(meta, key, PRIOR_ARG, PRIOR_CONST, PRIOR_CHOICES,
+                                 "**뽑을 구간**  :gray[직전 구간 = 본기간 바로 앞, 같은 일수]",
+                                 "파일 이름에 _prior 가 붙고 period_type 열로 구분됩니다")
+    if SITEW_ARG in names:
+        hide.add(SITEW_ARG)
+        with st.container(border=True):
+            out += site_workers_input(meta, key)
     args = [a for a in meta.args if a.name not in hide]
-    if not args:
-        return out
-    flags = [a for a in args if a.action in ("store_true", "store_false")]
-    vals = [a for a in args if a not in flags]
-    if flags:
-        cols = st.columns(min(4, len(flags)))
-        for i, a in enumerate(flags):
-            if cols[i % len(cols)].checkbox(a.name, key=f"a_{key}_{a.name}", help=a.help or None):
-                out.append(a.name)
-    for a in vals:
-        h = (a.help or "") + (f"  (기본: {a.default})" if a.default not in (None, "") else "")
-        if a.choices:
-            v = st.selectbox(a.name, ["", *[str(x) for x in a.choices]], key=f"a_{key}_{a.name}", help=h or None)
-        else:
-            v = st.text_input(a.name + (" (여러 개는 공백으로)" if a.action == "append" or a.nargs in ("+", "*") else ""),
-                              key=f"a_{key}_{a.name}", help=h or None)
-        v = v.strip()
-        if not v:
-            continue
-        if a.positional:
-            out.append(v)
-        elif a.action == "append":
-            for x in v.split():
-                out += [a.name, x]
-        elif a.nargs in ("+", "*"):
-            out += [a.name, *v.split()]
-        else:
-            out += [a.name, v]
+    if bd_mode:
+        with st.container(border=True):
+            out += breakdown_inputs(meta, key)
+            for a in [a for a in args if a.name in BD_EXTRA_ARGS]:
+                out += _arg_widget(a, argdocs.doc_for(a.dest, a.name, a.help, tool.id), key)
+        args = [a for a in args if a.name not in BD_EXTRA_ARGS]
+    docs = {a.name: argdocs.doc_for(a.dest, a.name, a.help, tool.id) for a in args}
+    groups: dict[str, list] = {}
+    for a in args:
+        groups.setdefault(docs[a.name].group, []).append(a)
+    for g, items in groups.items():
+        box = st.container() if not g else st.expander(f"{g} (선택)", expanded=False)
+        with box:
+            for a in items:
+                out += _arg_widget(a, docs[a.name], key)
     return out
 
 
@@ -123,14 +572,15 @@ def input_files(meta: scriptmeta.Meta, tool: Tool, sets: dict[str, str], script:
             elif p.exists():
                 text_editor(p, f"{key}_{n}")
             else:
-                st.warning(f"파일이 없습니다: {p}")
+                st.caption(f"아직 없는 파일입니다: {p.name} (설정 값을 바꾸거나 파일을 만든 뒤 다시 열면 편집할 수 있습니다)")
     return paths
 
 
-def render(tool_id: str):
-    tool = BY_ID[tool_id]
+def render(tool_id, header: bool = True):
+    tool = tool_id if isinstance(tool_id, Tool) else BY_ID[tool_id]
     root = settings.current_root()
-    page_header(f"{tool.menu} | {root.name}", tool.title, tool.note)
+    if header:
+        page_header(f"{tool.menu} | {root.name}", tool.title, tool.note)
     script, versions = resolve(tool, root)
     if not script:
         st.warning(f"이 작업 폴더에 `{tool.folder}/{tool.pattern}` 가 없습니다. 사이드바에서 작업 폴더를 바꿔 보세요.")
@@ -149,6 +599,8 @@ def render(tool_id: str):
         pick = st.selectbox("실행할 버전", names, index=0, key=f"ver_{tool_id}")
         script = versions[names.index(pick)]
         meta = scriptmeta.read(script)
+    if tool_id == "seg_input_us":
+        us_rs_note(meta, root)
     if meta.doc:
         with st.expander("도구 설명 (스크립트 docstring)", expanded=False):
             st.markdown(meta.doc)
@@ -159,12 +611,21 @@ def render(tool_id: str):
 
     key = tool_id
     st.subheader("설정", divider="gray")
-    main = [n for n in tool.fields if n in meta.consts]
+    arg_names = {a.name for a in meta.args}
+    owned = {c for a, c in ARG_OWNED_CONSTS.items() if a in arg_names}   # 아래 '입력' 스위치가 맡는 상수
+    has_fx = FX_MODE_CONST in meta.consts
+    if has_fx:
+        owned |= set(FX_OWNED)
+    main = [n for n in tool.fields if n in meta.consts and n not in owned]
     for n in ph:
         if n not in main:
             main.append(n)
     sets = const_inputs(meta, main, key)
-    rest = [c.name for c in meta.user_consts() if c.name not in main]
+    fx_stop = []
+    if has_fx and sets.get("APPLY_CURRENCY", str(_const(meta, "APPLY_CURRENCY", True))) == "True":
+        fx_sets, fx_stop = fx_inputs(meta, key)
+        sets.update(fx_sets)
+    rest = [c.name for c in meta.user_consts() if c.name not in main and c.name not in owned]
     if rest:
         with st.expander(f"기타 설정 {len(rest)}개", expanded=False):
             sets.update(const_inputs(meta, rest, key))
@@ -174,21 +635,167 @@ def render(tool_id: str):
     in_paths = input_files(meta, tool, sets, script, key)
 
     args = []
-    if [a for a in meta.args if a.name not in (tool.apply_flag, "-h", "--help")]:
-        st.subheader("인자", divider="gray")
+    if tool.id == "currency":
+        args = currency_args(root, key)
+    elif [a for a in meta.args if a.name not in (tool.apply_flag, "-h", "--help")]:
+        st.subheader("입력", divider="gray")
+        ex = argdocs.EXAMPLES.get(tool.id)
+        if ex:
+            with st.expander("쓰는 예", expanded=True, icon=":material/lightbulb:"):
+                st.markdown("\n".join(f"- {x}" for x in ex))
         args = arg_inputs(meta, tool, key)
-        extra = st.text_input("추가 인자 (그대로 붙임)", key=f"x_{key}")
+        with st.expander("직접 입력 (고급)", expanded=False):
+            extra = st.text_input("명령줄에 그대로 붙일 인자", key=f"x_{key}",
+                                  help="위 칸에 없는 인자를 스크립트 명령줄 형식 그대로 넣습니다. 보통은 비워 둡니다.")
         if extra.strip():
             import shlex
             args += shlex.split(extra, posix=False)
 
     st.subheader("실행", divider="gray")
+    if fx_stop:
+        st.info(" ".join(fx_stop), icon=":material/currency_exchange:")
+        return
     if unresolved:
-        st.error(f"예시 값이 남은 설정: {', '.join(unresolved)}", icon=":material/block:")
+        st.info(f"아직 실행할 수 없습니다. 예시 값으로 남은 설정: {', '.join(unresolved)}\n\n"
+                "공개 repo 에서 가져온 사본이라 실제 값이 비어 있는 상태입니다. 위 설정에 값을 넣거나, "
+                "실제 값이 들어 있는 작업 폴더를 사이드바에서 고르세요.", icon=":material/lock:")
         return
     check = [str(meta.consts[n].src) for n in tool.project_consts if n in meta.consts and n not in sets]
     jid = run_panel(tool, script, sets, args, key, check_values=check, input_paths=in_paths)
     next_steps(jid)
+
+
+# 한 화면에서 "종류" 로 골라 쓰는 도구 묶음. 첫 도구 id 가 메뉴에 남고 나머지는 그 화면 안에서 고른다
+VARIANT_GROUPS: dict[str, list[tuple[str, str]]] = {
+    "seg_input": [("seg_input", "기본 (Global)"), ("seg_input_us", "US (구 AA R/S)"),
+                  ("seg_input_scn", "CC 하위 breakdown"), ("seg_input_batch", "Ref Batch (lookup CSV 로 묶음)")],
+    "seg_lookup_cli": [("seg_lookup_cli", "id, 이름으로"), ("seg_lookup_owner", "owner 로"),
+                       ("seg_lookup_pjt", "프로젝트에서")],
+    "dr_list": [("dr_list", "목록 보기"), ("dr_upsert", "만들기 + 고치기 (Upsert)"), ("dr_create", "만들기만"),
+                ("dr_update", "고치기만"), ("dr_single", "하나만 고치기")],
+    "panel_contents": [("panel_contents", "복제 + 세그 교체 (CC)"), ("panel_recomm", "복제 + 세그 교체 (Recomm)"),
+                       ("panel_date", "기간 바꾸기"), ("panel_collapse", "표 접기")],
+}
+VARIANT_PARENT = {i: (g, n) for g, vs in VARIANT_GROUPS.items() for i, n in vs}   # 도구 id → (메뉴 id, 이름)
+GROUP_TITLES = {"seg_input": "Input CSV Maker", "seg_lookup_cli": "Lookup (CSV, DSL)", "dr_list": "Date Ranges",
+                "panel_contents": "Panels"}
+
+
+def group_render(group: str):
+    root = settings.current_root()
+    opts = [(i, n) for i, n in VARIANT_GROUPS[group] if i == group or resolve(BY_ID[i], root)[0]]
+    labels = [n for _, n in opts]
+    key = f"vg_{group}"
+    if st.session_state.get(key) not in labels:
+        st.session_state[key] = labels[0]
+    pick = st.radio("종류", labels, horizontal=True, key=key, help="이 작업 폴더에 스크립트가 있는 것만 보입니다.")
+    render(opts[labels.index(pick)][0])
+
+
+# ── Extract, Reshape 모드 (테마 고르듯 화면 맨 위에서 고른다. 고른 모드는 두 화면이 같이 쓴다) ──
+MODES = ["기본 (범용)", "Campaign Main", "Contents"]
+MODE_NOTES = {
+    "기본 (범용)": "어떤 AA 프로젝트든 패널, 테이블(자유형 표)을 site 별, 기간별로 뽑아 정리합니다.",
+    "Campaign Main": "캠페인 성과 프로젝트에서 main raw 와 others raw(Next Pages, Multi Purchase, Best Selling)를 만듭니다. "
+                     "추출은 기본과 같은 추출기를 쓰고, 정제는 캠페인 cutoff 폴더의 전용 스크립트를 씁니다.",
+    "Contents": "콘텐츠 클릭 분석 프로젝트(Tier1, Tier2) 전용 추출, 정제입니다. 패널 구조가 달라 스크립트가 따로입니다.",
+}
+MODE_PAGES = {"extract": {"Contents": "extract_contents"}, "reshape": {"Contents": "reshape_contents"}}
+MODE_CHILD = {"extract_contents": ("extract", "Contents"), "reshape_contents": ("reshape", "Contents")}
+CAMPAIGN_RESHAPES = {"main raw": "RESHAPE_performance_main_raw_v*.py",
+                     "others raw (Next Pages, Multi Purchase, Best Selling)": "RESHAPE_performance_others_raw_v*.py"}
+CAMPAIGN_SCAN_DEPTH = 3          # 작업 폴더 아래 몇 단계까지 cutoff 폴더를 찾을지
+
+
+def _mode_pick(page: str) -> str:
+    st.session_state.setdefault("extract_mode", MODES[0])
+    k = f"mode_{page}"
+    st.session_state[k] = st.session_state["extract_mode"]
+    pick = st.radio("모드", MODES, horizontal=True, key=k,
+                    on_change=lambda: st.session_state.__setitem__("extract_mode", st.session_state[k]),
+                    help="\n\n".join(f"{m}: {n}" for m, n in MODE_NOTES.items()))
+    return pick
+
+
+def _campaign_folders(root: Path, pattern: str) -> list[Path]:
+    found = set()
+    for d in range(CAMPAIGN_SCAN_DEPTH + 1):
+        for f in root.glob("/".join(["*"] * d + [pattern])):
+            if "old" not in [x.lower() for x in f.relative_to(root).parts[:-1]]:
+                found.add(f.parent)
+    return sorted(found, key=lambda p: str(p).lower())
+
+
+def campaign_reshape():
+    root = settings.current_root()
+    kind = st.radio("만들 것", list(CAMPAIGN_RESHAPES), horizontal=True, key="cm_kind")
+    pattern = CAMPAIGN_RESHAPES[kind]
+    folders = _campaign_folders(root, pattern)
+    if not folders:
+        st.info(f"이 작업 폴더({root.name})에는 Campaign Main 정제 스크립트(`{pattern}`)가 있는 폴더가 없습니다. "
+                "캠페인 폴더(cutoff 폴더가 있는 곳)를 사이드바 작업 폴더로 고르세요.")
+        return
+    folder = st.selectbox("cutoff 폴더  :gray[이 폴더의 output 을 정리합니다. 처음엔 가장 최근에 고친 폴더]", folders,
+                          key="cm_folder", index=max(range(len(folders)), key=lambda i: (folders[i] / "output").stat().st_mtime
+                                                     if (folders[i] / "output").exists() else folders[i].stat().st_mtime),
+                          format_func=lambda p: str(p.relative_to(root)) if p != root else ".",
+                          help="각 차수(cutoff) 폴더에 그 차수 전용 정제 스크립트가 있습니다. 환율 파일, 세그 규칙이 "
+                               "차수마다 다를 수 있어 폴더의 스크립트를 그대로 씁니다.")
+    rel = folder.relative_to(root).as_posix() if folder != root else "."
+    render(replace(BY_ID["reshape"], id=f"cm_{'main' if 'main' in pattern else 'others'}", folder=rel,
+                   pattern=pattern, fields=[], inputs=[]), header=False)
+
+
+MODE_TITLES = {("extract", "기본 (범용)"): "Extract", ("extract", "Campaign Main"): "Extract | Campaign Main",
+               ("extract", "Contents"): "Extract | Contents", ("reshape", "기본 (범용)"): "Reshape",
+               ("reshape", "Campaign Main"): "Reshape | Campaign Main", ("reshape", "Contents"): "Reshape | Contents"}
+MODE_PAGE_NOTES = {
+    ("extract", "Campaign Main"): "캠페인 성과 프로젝트를 site 별, 기간별로 뽑습니다 (기본과 같은 추출기). 다 뽑으면 Reshape 화면 "
+                                  "Campaign Main 모드에서 main raw, others raw 를 만듭니다. 차수별로 나눠 뽑으려면 Extract > Workspaces 를 쓰세요.",
+    ("reshape", "Campaign Main"): "Extract 결과(stack_data_extract_*)를 캠페인 리포트 RAW 시트 형식(main raw, others raw)으로 바꿉니다. "
+                                  "revenue 환율도 그 폴더 설정대로 적용합니다.",
+}
+
+
+# 추출 결과 파일 2종 중 정제가 쓰는 쪽 안내 (세 모드 공통: 기본, Campaign Main, Contents 정제 모두 stack 을 읽는다)
+OUTPUT_FILE_NOTES = {
+    "extract": "결과 파일은 2가지입니다. stack_data_extract_* (세로형) 가 Reshape 에 쓰이는 데이터이고, "
+               "table_data_extract_* (가로형, AA 표 모양 그대로) 는 눈으로 확인하는 용도입니다.",
+    "reshape": "Extract 결과 중 stack_data_extract_* (세로형) 를 읽습니다. table_data_extract_* 는 쓰지 않습니다.",
+}
+
+
+def mode_render(page: str):
+    root = settings.current_root()
+    mode = st.session_state.get("extract_mode", MODES[0])
+    tid = MODE_PAGES[page].get(mode, page)
+    tool = BY_ID[tid]
+    page_header(f"Extract | {root.name}", MODE_TITLES[(page, mode)],
+                MODE_PAGE_NOTES.get((page, mode)) or tool.note)
+    mode = _mode_pick(page)
+    _small(OUTPUT_FILE_NOTES[page], BD_NOTE_COLOR)
+    if page == "reshape" and mode == "Campaign Main":
+        campaign_reshape()
+        return
+    tid = MODE_PAGES[page].get(mode, page)
+    if tid != page and resolve(BY_ID[tid])[0] is None:
+        st.info(f"이 작업 폴더에는 {mode} 스크립트(`{BY_ID[tid].folder}/{BY_ID[tid].pattern}`)가 없습니다.")
+        return
+    render(tid, header=False)
+
+
+def mode_fn(page: str):
+    def _f():
+        mode_render(page)
+    _f.__name__ = f"mode_{page}"
+    return _f
+
+
+def group_fn(group: str):
+    def _f():
+        group_render(group)
+    _f.__name__ = f"group_{group}"
+    return _f
 
 
 def page_fn(tool_id: str):

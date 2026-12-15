@@ -8,6 +8,7 @@ local_settings.yaml 에 두는 것 (운영값이라 repo 에 올리지 않음):
   block_projects:   AA 반영을 막을 project id (고객 공유 워크스페이스 등)
   mail_to:          예약 실행 결과 메일 받을 주소 (비우면 메일 안 보냄)
   root_parent:      작업 폴더 후보를 찾을 상위 폴더 (비우면 APP_ROOT 의 상위 폴더)
+  user_domain:      AA Users 화면에서 볼 이메일 도메인 (비우면 전체 사용자)
 """
 from __future__ import annotations
 
@@ -17,7 +18,7 @@ import yaml
 
 from .paths import APP_ROOT, LOCAL_SETTINGS, LOCAL_SETTINGS_EXAMPLE, TOOL_DIRS
 
-DEFAULTS = {"me": 0, "team": {}, "block_projects": [], "mail_to": "", "root_parent": ""}
+DEFAULTS = {"me": 0, "team": {}, "block_projects": [], "mail_to": "", "root_parent": "", "user_domain": ""}
 
 
 def load() -> dict:

@@ -88,7 +88,8 @@ def render():
     with tab_run:
         mode = st.radio("하는 일", ["share", "owner", "both"], horizontal=True, key="ps_mode",
                         format_func={"share": "공유만", "owner": "owner 이관만", "both": "owner 이관 + 공유"}.get)
-        txt = st.text_area("프로젝트 id (한 줄에 하나, AA 주소를 붙여도 됨)", key="ps_ids", height=120)
+        txt = st.text_area("프로젝트 id  :gray[한 줄에 하나, AA 주소를 통째로 붙여도 id 만 골라냄]", key="ps_ids", height=120,
+                           placeholder="예:\nhttps://experience.adobe.com/...#/.../workspace/edit/(프로젝트 id 24자리)\n(프로젝트 id 24자리)")
         ids = parse_ids(txt)
         opts = list(team)
         new_owner = None

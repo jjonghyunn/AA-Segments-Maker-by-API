@@ -31,6 +31,7 @@ code, pre, .stCode { font-family: 'D2Coding', Consolas, monospace !important; }
 .kind-write { color: #c23030; font-weight: 700; }
 .kind-read { color: #2d62c4; font-weight: 700; }
 .kind-local { color: #1d8a4e; font-weight: 700; }
+[data-testid="stSidebarContent"] { padding-bottom: 1.6rem; }
 </style>
 """
 
@@ -41,6 +42,16 @@ KIND_LABEL = {"write": "AA 반영", "read": "AA 조회", "local": "로컬"}
 
 def style():
     st.markdown(CSS, unsafe_allow_html=True)
+
+
+def copyright_footer(text: str):
+    """사이드바 왼쪽 아래 고정 문구. 사이드바 배경을 이어받아 메뉴를 스크롤해도 겹치지 않고, 접으면 같이 숨는다."""
+    t = text.replace("\\", "\\\\").replace('"', '\\"')
+    st.markdown(f"""<style>
+section[data-testid="stSidebar"]::after {{ content: "{t}"; position: absolute; left: 0; right: 0; bottom: 0;
+  padding: .3rem 1rem .4rem; font-size: 7.5px; line-height: 1; color: color-mix(in srgb, currentColor 50%, transparent); background: inherit;
+  pointer-events: none; z-index: 5; }}
+</style>""", unsafe_allow_html=True)
 
 
 def page_header(eyebrow: str, title: str, desc: str = ""):

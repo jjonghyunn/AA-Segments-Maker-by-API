@@ -12,6 +12,7 @@ run_web.bat              # 더블클릭
 ```
 
 - 주소: http://localhost:8510 (이 PC 에서만 열림)
+- webapp 코드를 바꾸거나 새 판을 받은 뒤에는 실행 창을 Ctrl+C 로 끄고 다시 실행합니다 (새로고침만으로는 이전 코드가 남습니다)
 - 처음 한 번: `webapp/local_settings.example.yaml` 을 `local_settings.yaml` 로 복사해 값을 채운다 (git 제외)
   - `me` 내 AA numeric loginId, `team` 공유와 owner 이관을 받을 사람, `block_projects` 바꾸면 안 되는 프로젝트
 
@@ -20,12 +21,109 @@ run_web.bat              # 더블클릭
 | 메뉴 | 화면 | 하는 일 |
 |---|---|---|
 | Home | Home, 작업 기록, 결과 파일, 점검 | 요약, 실행 중 작업, 로그, 새 파일, 빠진 것 점검 |
-| Extract | Workspaces | 추출을 프로젝트, 차수, 용도별 폴더로 나눔. site 고르기, 권역 고르기, 바뀐 site 만, 보류(이전 결과 복사), 추출 → 정제 |
+| Extract | Workspaces | 추출을 프로젝트, 차수, 용도별 폴더로 나눔. site 고르기, 권역 고르기, 바뀐 site 만, 보류(이전 결과 복사), 추출 → 정제, AA R/S 고치기 |
 | Extract | Scheduled Extract | site / 권역별 추출 예약 (그 나라 종료일 다음 날 01:00 를 한국 시간으로 안내) |
+| Extract | Extract, Reshape | 맨 위 모드로 고름: 기본 (범용) / Campaign Main (main raw, others raw) / Contents. 고른 모드는 두 화면이 같이 씀 |
+| Extract | Currency CSV | 보통은 안 씀 (Reshape 가 알아서 받음). 환율표만 따로 받을 때 |
+| Segments | Segment Quick Lookup, Input CSV Maker, Create / Update, Delete, Lookup, Segment-ref Cache | Input CSV Maker, Lookup 은 화면 안에서 종류를 고름 |
+| Utils | AA Users, Find User ID, Column Filler | AA Users = 회사 도메인 계정 목록 (팀원 표시) |
 | Sharing | Segment Share | 세그 id 를 붙여 넣어 팀원에게 공유 |
 | Sharing | Project Share / Owner | 프로젝트 공유, owner 이관 (팀원만, 내 프로젝트만). 되돌리기 기록 |
-| Segments | Segment Quick Lookup + 도구 10개 | 조회는 화면에서 바로. 생성, 수정, 삭제, input CSV 만들기 |
-| Date Ranges / Panels / Extract / Utils | 도구별 화면 | 스크립트마다 같은 틀 (설정, 입력 파일, 인자, 실행) |
+| Date Ranges | Date Ranges | 목록, 만들기 + 고치기, 만들기만, 고치기만, 하나만 고치기를 화면 안에서 고름 |
+| Panels | Panels | 복제 + 세그 교체 (CC, Recomm), 기간 바꾸기, 표 접기를 화면 안에서 고름 |
+
+도구 화면은 모두 같은 틀입니다 (설정, 입력 파일, 입력 칸, 실행). 입력 칸은 이름 옆 회색 글씨가 짧은 설명, ? 가 긴 설명, 칸 안 회색 글씨가 입력 예시입니다. 켜고 끄는 옵션은 스위치, 몇 개 중 고르는 옵션은 버튼입니다 (Extract 의 기간 쪼개기, 뽑을 연도, 뽑을 구간, Breakdown 단계, 동시 site 수 권장값 버튼).
+
+## 화면 미리보기
+
+**Extract** - 프로젝트, 기간, 연도, breakdown 단계를 골라 site 별로 추출
+
+![Extract](docs/screenshots/02_extract.png)
+
+나머지 화면 (누르면 펼쳐짐)
+
+※ 캡처는 예시 값으로 채운 화면입니다.
+
+<details>
+<summary><b>Home</b></summary>
+
+![Home](docs/screenshots/01_home.png)
+
+작업 흐름별 바로가기, 최근 작업, 도구 목록.
+
+</details>
+<details>
+<summary><b>Reshape</b></summary>
+
+![Reshape](docs/screenshots/03_reshape.png)
+
+추출 결과를 site 를 합친 표로. breakdown 행 고르기, 뺄 열, 환율 기준 날짜 ('더 많은 옵션 보기' 를 켠 모습).
+
+</details>
+<details>
+<summary><b>Workspaces</b></summary>
+
+![Workspaces](docs/screenshots/04_workspaces.png)
+
+프로젝트, 차수별 추출 폴더. 뽑을 site, 권역, 보류를 고르고 추출 뒤 정제까지 이어서 실행.
+
+</details>
+<details>
+<summary><b>Scheduled Extract</b></summary>
+
+![Scheduled Extract](docs/screenshots/05_scheduled_extract.png)
+
+site, 권역별 추출 예약. 그 나라 종료일 다음 날 01:00 를 한국 시간으로 바꿔 권장.
+
+</details>
+<details>
+<summary><b>Segment Quick Lookup</b></summary>
+
+![Segment Quick Lookup](docs/screenshots/06_segment_quick_lookup.png)
+
+세그 id 나 이름 키워드로 바로 조회.
+
+</details>
+<details>
+<summary><b>Input CSV Maker</b></summary>
+
+![Input CSV Maker](docs/screenshots/07_input_csv_maker.png)
+
+세그 명세 CSV 를 생성용 입력 CSV 로. 종류(Global, US, Ref Batch)는 화면 위에서 고름.
+
+</details>
+<details>
+<summary><b>Segment Share</b></summary>
+
+![Segment Share](docs/screenshots/08_segment_share.png)
+
+세그 id 를 붙여 넣어 아직 공유 안 된 팀원에게만 공유.
+
+</details>
+<details>
+<summary><b>Project Share / Owner</b></summary>
+
+![Project Share / Owner](docs/screenshots/09_project_share_owner.png)
+
+프로젝트 공유, owner 이관, 되돌리기 기록.
+
+</details>
+<details>
+<summary><b>Date Ranges</b></summary>
+
+![Date Ranges](docs/screenshots/10_date_ranges.png)
+
+Date Range 조회, 만들기, 고치기를 한 화면에서.
+
+</details>
+<details>
+<summary><b>Panels</b></summary>
+
+![Panels](docs/screenshots/11_panels.png)
+
+패널 복제 + 세그 교체, 기간 바꾸기, 표 접기.
+
+</details>
 
 ## 안전장치
 
@@ -49,6 +147,7 @@ webapp/
   core/                      경로, 설정, 작업 대기열, 안전장치, Workspace, 예약, AA 읽기
   views/                     화면
   data/rsid_timezones.csv    AA R/S 시간대 표
+  docs/screenshots/          README 캡처
   local_settings.example.yaml
 ```
 
@@ -73,6 +172,17 @@ python webapp/run_with.py panel_collapse/collapse_panel_tables.py --set PROJECT_
 - 같은 네트워크에 열려면 `.streamlit/config.toml` 의 `[server] address` 를 바꿔야 하며, 그 경우 누구나 AA 반영을 실행할 수 있으니 권장하지 않습니다.
 
 ## 버전 이력
+
+### v1.1 (2026-12-15)
+- Extract, Reshape 화면 위에서 모드 고르기: 기본(범용), Campaign Main, Contents
+- AA Users 화면 추가 (계정 조회, 명단 CSV)
+- Extract 입력을 스위치, 버튼으로: breakdown 단계(bd1 ~ bd4, 위 단계를 켜야 아래가 열림), 연도(올해, 작년, 2년 전), 직전 구간, 기간 쪼개기(전체, 월별, 일별)
+- site 동시 처리 수: 이 PC 기준 권장값 넣기 버튼
+- Reshape 환율 기준 날짜: cutoff 통일, site 별 종료일, 시작일 + 더 많은 옵션(끝난 차수의 cutoff, 날짜 지정, 기간 평균, 월 평균, 작년도 올해 환율). `RESHAPE_standard` v1.11 이상에서 보임
+- 경로 설정마다 폴더 열기 버튼, 입력칸 예시 글씨, 설정별 짧은 설명
+- 도구를 종류별로 한 화면에 묶음 (Lookup, Input CSV Maker, Date Ranges, Panels)
+- README 에 화면 캡처 추가
+- 고침: Workspaces 의 site 동시 처리 수가 표 동시 호출 수로 들어가던 오류
 
 ### v1.0 (2026-12-15)
 - 첫 공개. 도구 27개를 같은 틀(설정 상수, 입력 파일, 인자, 실행)의 화면으로 실행

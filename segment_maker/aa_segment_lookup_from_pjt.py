@@ -14,7 +14,7 @@ AA project id → project definition GET → 안에 박힌 모든 segment-ref id
 사용법:
   python aa_segment_lookup_from_pjt.py <project_id>
   python aa_segment_lookup_from_pjt.py <project_id> --include-disabled
-  python aa_segment_lookup_from_pjt.py 5ed7c6e9... --suffix 26sw_pjt
+  python aa_segment_lookup_from_pjt.py 5ed7c6e9... --suffix campaign_pjt
 
   project id 가 AA URL 의 /workspace/projects/<id> 부분.
 """
@@ -194,7 +194,7 @@ def main() -> int:
     parser.add_argument("--panel-id", dest="panel_id", nargs="+", default=None,
                         help="panel id 정확 매칭 (여러 개 박으면 OR). --panel 과 같이 박으면 합집합.")
     parser.add_argument("--suffix", default="",
-                        help="출력 파일명 suffix (예: --suffix 26sw_pjt → segment_lookup_pjt_<ts>_26sw_pjt.csv)")
+                        help="출력 파일명 suffix (예: --suffix campaign_pjt → segment_lookup_pjt_<ts>_campaign_pjt.csv)")
     args = parser.parse_args()
 
     project_id = (args.project_id or "").strip()

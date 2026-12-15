@@ -12,8 +12,10 @@ import os
 from pathlib import Path
 
 # 사이드바 맨 아래 표시. 릴리스 태그(webapp/vN.N)와 맞출 것
-APP_VERSION = "v1.0"
+APP_VERSION = "v1.1"
 APP_VERSION_DATE = "2026-12-15"
+# 사이드바 왼쪽 아래에 작게 표시하는 만든 사람, 시작 시점
+COPYRIGHT = "Jonghyun Park | since 2026-05"
 
 WEBAPP_DIR = Path(__file__).resolve().parents[1]
 APP_ROOT = Path(os.environ.get("SEGMAKER_ROOT") or WEBAPP_DIR.parent)

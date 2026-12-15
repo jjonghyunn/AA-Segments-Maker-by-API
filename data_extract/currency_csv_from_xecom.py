@@ -1,5 +1,5 @@
 # currency_csv_from_xecom.py
-# 2026-09-23  Jonghyun Park w/ Claude
+# 2026-12-15  Jonghyun Park w/ Claude
 #
 # extract 폴더의 sites_input.csv 에서 end_date 최댓값을 기준일로 잡아,
 # xe.com 환율표(https://www.xe.com/currencytables/)의 기준일 + 1년 전 USD 환율로
@@ -14,6 +14,9 @@
 #        python currency_csv_from_xecom.py <extract 폴더>            # 이미 최신이면 skip
 #        python currency_csv_from_xecom.py <extract 폴더> --force    # 무조건 다시 받음
 #      (인자 없으면 폴더 경로 입력 프롬프트)
+#
+#   3) (2026-12-15) RESHAPE_standard v1.11 의 CURRENCY_DATE_MODE 가 cutoff 가 아닐 때 — dates=[...] 로
+#      필요한 날짜들을 넘긴다. 이때는 기존 currency.csv 의 날짜 열을 지우지 않고 없는 날짜 열만 받아 더한다.
 #
 # currency.csv 헤더의 두 날짜가 이미 [기준일, 1년전] 이면 다시 받지 않는다 (네트워크 안 씀).
 # 받기에 실패하면(미래 날짜 404, 네트워크 등) SystemExit — RESHAPE 쪽은 이를 잡아 기존 파일로 진행한다.
@@ -41,6 +44,8 @@ TIMEOUT = 30
 
 # ─── 계산 / 포맷 ───
 YEARS_BACK = 1          # 비교 날짜 = 기준일 - N년
+FETCH_DELAY_SEC = 1.0   # 여러 날짜를 받을 때 요청 사이 쉬는 시간 (xe.com 배려)
+MAX_FETCH_DATES = 400   # 한 번에 받을 날짜 수 상한 (기간 평균을 긴 기간에 걸면 수백 번이 되므로)
 SIG_DIGITS = 10         # 값 유효숫자 자리수 (지수표기 없이 소수로 출력)
 MISSING_VALUE = "#N/A"  # xe.com 표에 없는 통화
 
@@ -146,11 +151,101 @@ def load_site_map():
                 for r in csv.DictReader(f) if (r.get("site_code") or "").strip()]
 
 
-def ensure_currency_csv(extract_dir, out_path=None, force=False):
+def read_existing(path):
+    """기존 currency.csv → ([사이트 순서], {site: 통화}, {날짜: {site: 값 글자}}). 없으면 빈 값."""
+    sites, codes, cols = [], {}, {}
+    if not path.exists():
+        return sites, codes, cols
+    with open(path, encoding="utf-8-sig", newline="") as f:
+        rows = list(csv.reader(f))
+    if not rows:
+        return sites, codes, cols
+    header = [h.strip() for h in rows[0]]
+    date_idx = [(i, h) for i, h in enumerate(header) if parse_date(h) and len(h) == 10]
+    code_i = header.index("currency_code") if "currency_code" in header else None
+    for r in rows[1:]:
+        if not r or not r[0].strip():
+            continue
+        site = r[0].strip()
+        sites.append(site)
+        if code_i is not None and code_i < len(r):
+            codes[site] = r[code_i].strip()
+        for i, d in date_idx:
+            if i < len(r) and r[i].strip():
+                cols.setdefault(d, {})[site] = r[i].strip()
+    return sites, codes, cols
+
+
+def add_dates(out_path, dates, force=False):
+    """currency.csv 에 없는 날짜 열만 받아 더한다 (기존 열, 사람이 넣은 행은 유지). 반환: 'skip' / 'written'.
+    못 받은 날짜는 경고만 하고 건너뛴다. 하나도 못 받고 기존 열에도 없으면 SystemExit."""
+    import time
+    want = sorted({d for d in dates})
+    sites, codes, cols = read_existing(out_path)
+    site_map = load_site_map()
+    for site, code in site_map:
+        if site not in codes:
+            sites.append(site)
+        codes[site] = codes.get(site) or code
+    def _complete(iso):
+        have = cols.get(iso, {})
+        return all(site in have for site, _ in site_map)
+    todo = [d for d in want if force or not _complete(d.isoformat())]
+    if not todo:
+        print(f"{LOG_PREFIX} 필요한 환율 날짜 {len(want)}개가 이미 {out_path.name} 에 있음 → 그대로 사용")
+        return "skip"
+    if len(todo) > MAX_FETCH_DATES:
+        raise SystemExit(f"{LOG_PREFIX} 받을 날짜가 {len(todo)}개로 너무 많음 (상한 {MAX_FETCH_DATES}). "
+                         f"기간을 줄이거나 평균이 아닌 기준을 쓰세요.")
+    print(f"{LOG_PREFIX} 환율 날짜 {len(want)}개 중 {len(todo)}개를 xe.com 에서 받습니다 "
+          f"(약 {len(todo) * (FETCH_DELAY_SEC + 1):.0f}초)")
+    failed, missing = [], set()
+    for n, d in enumerate(todo, 1):
+        iso = d.isoformat()
+        try:
+            rates = fetch_rates(d)
+        except (SystemExit, Exception) as e:   # noqa: BLE001 — 한 날짜 실패로 전체를 버리지 않는다
+            failed.append(iso)
+            print(f"{LOG_PREFIX} ⚠ {iso} 못 받음: {e}")
+            continue
+        col = cols.setdefault(iso, {})
+        for site in sites:
+            v = rates.get(codes.get(site, ""))
+            if v is None:
+                if site not in col:
+                    col[site] = MISSING_VALUE
+                    missing.add((codes.get(site, "?"), iso))
+            elif force or site not in col or col[site] == MISSING_VALUE:
+                col[site] = fmt_num(v)
+        if n % 10 == 0:
+            print(f"{LOG_PREFIX}   {n}/{len(todo)} 받음")
+        if n < len(todo):
+            time.sleep(FETCH_DELAY_SEC)
+    if len(failed) == len(todo) and not any(cols.get(d.isoformat()) for d in want):
+        raise SystemExit(f"{LOG_PREFIX} 환율을 하나도 받지 못함 ({', '.join(failed[:5])})")
+    heads = sorted(cols)
+    tmp = out_path.with_suffix(".tmp")
+    with open(tmp, "w", encoding="utf-8", newline="") as f:
+        w = csv.writer(f, lineterminator="\r\n")
+        w.writerow(["site_code", "currency_code"] + heads)
+        for site in sites:
+            w.writerow([site, codes.get(site, "")] + [cols[h].get(site, "") for h in heads])
+    tmp.replace(out_path)
+    print(f"{LOG_PREFIX} 저장: {out_path} (날짜 열 {len(heads)}개)")
+    if missing:
+        print(f"{LOG_PREFIX} ⚠ xe.com 표에 없는 통화 — '{MISSING_VALUE}' 로 채움: "
+              + ", ".join(sorted({c for c, _ in missing})))
+    return "written"
+
+
+def ensure_currency_csv(extract_dir, out_path=None, force=False, dates=None):
     """extract_dir 의 sites_input 기준으로 currency.csv 를 만든다. 반환: 'skip' / 'written'.
+    dates 를 주면 그 날짜들만 더한다 (add_dates). 안 주면 [max end_date, 1년 전] 두 열로 새로 쓴다.
     실패하면 SystemExit (호출하는 RESHAPE 가 잡아서 기존 파일로 진행)."""
     extract_dir = Path(extract_dir)
     out_path = Path(out_path) if out_path else extract_dir / OUTPUT_NAME
+    if dates is not None:
+        return add_dates(out_path, dates, force=force)
 
     cur_date = max_end_date(extract_dir / SITES_INPUT_NAME)
     prev_date = years_before(cur_date, YEARS_BACK)

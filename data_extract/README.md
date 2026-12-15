@@ -1,5 +1,5 @@
 # data_extract  
-<sub>2026-09-28  Jonghyun Park w/ Claude</sub>  
+<sub>2026-12-15  Jonghyun Park w/ Claude</sub>  
 
 Adobe Workspace project 의 panel × reportlet 에서 세그먼트/메트릭 이름 + 실제 데이터 값을 동시다발적으로 추출하고, 그 결과를 정제하는 도구 모음.
 
@@ -8,7 +8,7 @@ Adobe Workspace project 의 panel × reportlet 에서 세그먼트/메트릭 이
 | 도구 | 문서 | 용도 |
 |---|---|---|
 | `extract_data_v5.1.py` | [`extract_data.md`](extract_data.md) | **현행 추출기** — N단계 breakdown + device 컬럼 + 사이트별 RSID/dateRange override + site 병렬(`SITE_WORKERS`) + **(v4.5) prior 기간 자동계산(`PRIOR_OFFSETS`)** + **(v4.6) 작년 기간 수동 지정(`last_year_start`/`last_year_end`)** + **(v5.0) 기간 분할 `PERIOD_SPLIT` — monthly / daily** |
-| `RESHAPE_standard_v1.10.py` | [`RESHAPE_standard_v1.10.md`](RESHAPE_standard_v1.10.md) | 추출본 union 정제 — **(v1.10) 날짜 폴더 선택 `INPUT_DATE_DIR`** + (v1.9) `period_type`(prior) passthrough + 환율 미조회 경고 + breakdown 행 모드 + `_old` SITE CODE 정규화 + metric/Panel name 컬럼 + product 카테고리 분류 |
+| `RESHAPE_standard_v1.11.py` | [`RESHAPE_standard_v1.11.md`](RESHAPE_standard_v1.11.md) | 추출본 union 정제 — **(v1.11) 환율 기준 날짜 선택 `CURRENCY_DATE_MODE`** + (v1.10) 날짜 폴더 선택 `INPUT_DATE_DIR` + (v1.9) `period_type`(prior) passthrough + 환율 미조회 경고 + breakdown 행 모드 + `_old` SITE CODE 정규화 + metric/Panel name 컬럼 + product 카테고리 분류 |
 | `_contents_tier1_2_uni/extract_data_v4.3_contents.py` | [`_contents_tier1_2_uni/extract_data_contents.md`](_contents_tier1_2_uni/extract_data_contents.md) | contents 계열 **추출기** — 메인 `v4.3` 분기본 |
 | `_contents_tier1_2_uni/RESHAPE_contents_tier1_2_v2.0.py` | [`_contents_tier1_2_uni/RESHAPE_contents_tier1_2_v2.0.md`](_contents_tier1_2_uni/RESHAPE_contents_tier1_2_v2.0.md) | contents 계열 **정제기** — Tier1+Tier2 통합 |
 

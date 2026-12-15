@@ -46,6 +46,7 @@ class Arg:
     choices: list | None = None
     nargs: str | None = None
     positional: bool = False
+    metavar: str = ""
 
     @property
     def name(self) -> str:
@@ -131,7 +132,7 @@ def read(path: Path) -> Meta:
                 a.dest = _lit(kw["dest"])[0] or a.dest
             if "help" in kw:
                 h, ok = _lit(kw["help"])
-                a.help = h if ok and isinstance(h, str) else (ast.get_source_segment(src, kw["help"]) or "")
+                a.help = h if ok and isinstance(h, str) else _help_text(kw["help"], meta, src)
             if "action" in kw:
                 v, ok = _lit(kw["action"])
                 a.action = v if ok else (ast.get_source_segment(src, kw["action"]) or "")
@@ -141,9 +142,31 @@ def read(path: Path) -> Meta:
                 a.choices = _lit(kw["choices"])[0]
             if "nargs" in kw:
                 a.nargs = str(_lit(kw["nargs"])[0])
+            if "metavar" in kw:
+                m, ok = _lit(kw["metavar"])
+                a.metavar = m if ok and isinstance(m, str) else ""
             a.positional = not flags[0].startswith("-")
             meta.args.append(a)
     return meta
+
+
+def _help_text(node, meta: Meta, src: str) -> str:
+    """f-string / 문자열 덧셈 help 를 글자로. {상수} 는 스크립트 상수 값으로 채운다"""
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+        return _help_text(node.left, meta, src) + _help_text(node.right, meta, src)
+    if isinstance(node, ast.JoinedStr):
+        out = []
+        for v in node.values:
+            if isinstance(v, ast.Constant):
+                out.append(str(v.value))
+            elif isinstance(v, ast.FormattedValue):
+                name = v.value.id if isinstance(v.value, ast.Name) else ""
+                c = meta.consts.get(name)
+                out.append(str(c.value) if c is not None and c.literal else "{" + (ast.get_source_segment(src, v.value) or "") + "}")
+        return "".join(out)
+    return ast.get_source_segment(src, node) or ""
 
 
 def version_of(name: str) -> tuple:

@@ -41,7 +41,7 @@ def render():
     page_header(f"Files | {root.name}", "결과 파일", "최근에 생기거나 바뀐 파일입니다.")
     c1, c2 = st.columns([1, 3])
     days = c1.number_input("최근 며칠", 1, 90, 3, key="fl_days")
-    q = c2.text_input("이름에 포함 (선택)", key="fl_q")
+    q = c2.text_input("이름에 포함 (선택)", key="fl_q", placeholder="예: stack_data_extract")
     files = [p for p in scan(root, int(days)) if q.lower() in p.name.lower()]
     if not files:
         st.caption("해당 파일이 없습니다.")

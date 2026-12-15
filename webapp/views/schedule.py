@@ -69,8 +69,9 @@ def new_schedule(root: Path, s: dict):
                         column_config={"_n": None,
                                        "권장 시각(한국)": st.column_config.TextColumn(help="바꿔도 됨 (YYYY-MM-DD HH:MM)")},
                         disabled=["묶음", "site"])
-    do_reshape = st.checkbox("추출 뒤 정제(RESHAPE)까지", value=bool(w.reshape), disabled=not w.reshape, key="sc_rs")
-    mail = st.text_input("끝나면 결과 메일 받을 주소 (비우면 메일 안 보냄)", value=s.get("mail_to", ""), key="sc_mail")
+    do_reshape = st.toggle("추출 뒤 정제(RESHAPE)까지", value=bool(w.reshape), disabled=not w.reshape, key="sc_rs")
+    mail = st.text_input("끝나면 결과 메일 받을 주소  :gray[비우면 메일 안 보냄]", value=s.get("mail_to", ""), key="sc_mail",
+                         placeholder="예: name@example.com")
     picked = ed[ed["예약"]]
     if picked.empty:
         st.caption("예약할 묶음에 체크하세요.")

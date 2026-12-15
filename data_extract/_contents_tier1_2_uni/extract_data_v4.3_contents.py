@@ -304,7 +304,7 @@ DEVICE_CASES: list[dict] = [
     #  "requires_app": True},
 
 
-    # ── 참고: CAMPAIGN NAME CID vs 25 YM reference 테이블의 단일 [Device] 세그 5종 (필요 시 주석 해제) ──
+    # ── 참고: CAMPAIGN NAME CID vs Last Year reference 테이블의 단일 [Device] 세그 5종 (필요 시 주석 해제) ──
     # {"device": "PC",      "segment_ids": ["세그먼트_아이디_넘버"]},  # [Device] PC
     # {"device": "Mobile",  "segment_ids": ["세그먼트_아이디_넘버"]},  # [Device] Mobile
     # {"device": "Android", "segment_ids": ["세그먼트_아이디_넘버"]},  # [Device] Android

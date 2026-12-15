@@ -22,7 +22,7 @@ AA-Segments-Maker-by-API/
 │   └── find_user_id.py             (AA 사용자 numeric loginId 검색)
 ├── data_extract/           # Workspace 리포트 데이터 추출 (extract_data_v*.py 권장 + _contents_tier1_2_uni 등 캠페인 variant)
 │   ├── extract_data_v*.py          (사이트별 RSID + dateRange override + N단계 breakdown + device 컬럼 + site 병렬)
-│   ├── RESHAPE_standard_v*.py      (추출본 union 정제 — **(v1.10) 날짜 폴더 선택 `INPUT_DATE_DIR`** + (v1.9) `period_type`(prior) passthrough + 환율 미조회 경고 + breakdown 행 모드 + device/bd passthrough + metric/Panel name 컬럼·컬럼 제외 옵션 + product category 분류)
+│   ├── RESHAPE_standard_v*.py      (추출본 union 정제 — **(v1.11) 환율 기준 날짜 선택 `CURRENCY_DATE_MODE`** + (v1.10) 날짜 폴더 선택 `INPUT_DATE_DIR` + (v1.9) `period_type`(prior) passthrough + 환율 미조회 경고 + breakdown 행 모드 + device/bd passthrough + metric/Panel name 컬럼·컬럼 제외 옵션 + product category 분류)
 │   ├── site_registry.py            (site_code ↔ rsid 매핑)
 │   ├── currency_csv_from_xecom.py  (sites_input max end_date 기준 xe.com 환율 → currency.csv. RESHAPE 가 revenue 있을 때 자동 호출)
 │   ├── aa_segment_lookup.py        (extract_data 가 import 하는 필수 의존 — 원본은 segment_maker/, 갱신 시 동기화)
@@ -70,7 +70,7 @@ cd ../data_extract
 python extract_data_v5.1.py                # sites_input.csv 의 site 별로 추출
 #   → stack_data_extract_<site>_<ts>.csv  (형식: output/stack_data_extract_example.csv)
 #   → table_data_extract_<site>_<ts>.csv  (형식: output/table_data_extract_example.csv)
-python RESHAPE_standard_v1.10.py            # union 정제
+python RESHAPE_standard_v1.11.py            # union 정제
 ```
 
 > 입력 CSV·structure DSL·결과 CSV 의 구체 형식은 `segment_maker/segments_input_example.csv` · `.dsl` · `segments_result_example.csv`, `data_extract/table_data_extract_example.csv` · `stack_data_extract_example.csv`, `panel_maker/panel_contents_mapping_example.csv` 참고. (모두 placeholder 값)
@@ -126,6 +126,97 @@ Workspace 리포트 데이터를 API로 추출 → CSV 출력. dimension 칼럼 
 | `webapp/run_with.py` | 공통 실행기. 스크립트를 고치지 않고 설정 상수를 그 실행에만 바꿔 넣는다 (`--set NAME=값`) |
 
 도구별 화면, 미리보기 후 반영, Workspace(추출 폴더) 관리, site / 권역별 추출 예약, 세그 / 프로젝트 공유. 자세한 내용은 [`webapp/README.md`](webapp/README.md).
+
+#### 화면 미리보기
+
+**Extract** - 프로젝트, 기간, 연도, breakdown 단계를 골라 site 별로 추출
+
+![Extract](webapp/docs/screenshots/02_extract.png)
+
+나머지 화면 (누르면 펼쳐짐)
+
+※ 캡처는 예시 값으로 채운 화면입니다.
+
+<details>
+<summary><b>Home</b></summary>
+
+![Home](webapp/docs/screenshots/01_home.png)
+
+작업 흐름별 바로가기, 최근 작업, 도구 목록.
+
+</details>
+<details>
+<summary><b>Reshape</b></summary>
+
+![Reshape](webapp/docs/screenshots/03_reshape.png)
+
+추출 결과를 site 를 합친 표로. breakdown 행 고르기, 뺄 열, 환율 기준 날짜 ('더 많은 옵션 보기' 를 켠 모습).
+
+</details>
+<details>
+<summary><b>Workspaces</b></summary>
+
+![Workspaces](webapp/docs/screenshots/04_workspaces.png)
+
+프로젝트, 차수별 추출 폴더. 뽑을 site, 권역, 보류를 고르고 추출 뒤 정제까지 이어서 실행.
+
+</details>
+<details>
+<summary><b>Scheduled Extract</b></summary>
+
+![Scheduled Extract](webapp/docs/screenshots/05_scheduled_extract.png)
+
+site, 권역별 추출 예약. 그 나라 종료일 다음 날 01:00 를 한국 시간으로 바꿔 권장.
+
+</details>
+<details>
+<summary><b>Segment Quick Lookup</b></summary>
+
+![Segment Quick Lookup](webapp/docs/screenshots/06_segment_quick_lookup.png)
+
+세그 id 나 이름 키워드로 바로 조회.
+
+</details>
+<details>
+<summary><b>Input CSV Maker</b></summary>
+
+![Input CSV Maker](webapp/docs/screenshots/07_input_csv_maker.png)
+
+세그 명세 CSV 를 생성용 입력 CSV 로. 종류(Global, US, Ref Batch)는 화면 위에서 고름.
+
+</details>
+<details>
+<summary><b>Segment Share</b></summary>
+
+![Segment Share](webapp/docs/screenshots/08_segment_share.png)
+
+세그 id 를 붙여 넣어 아직 공유 안 된 팀원에게만 공유.
+
+</details>
+<details>
+<summary><b>Project Share / Owner</b></summary>
+
+![Project Share / Owner](webapp/docs/screenshots/09_project_share_owner.png)
+
+프로젝트 공유, owner 이관, 되돌리기 기록.
+
+</details>
+<details>
+<summary><b>Date Ranges</b></summary>
+
+![Date Ranges](webapp/docs/screenshots/10_date_ranges.png)
+
+Date Range 조회, 만들기, 고치기를 한 화면에서.
+
+</details>
+<details>
+<summary><b>Panels</b></summary>
+
+![Panels](webapp/docs/screenshots/11_panels.png)
+
+패널 복제 + 세그 교체, 기간 바꾸기, 표 접기.
+
+</details>
 
 ### 기타 도구
 

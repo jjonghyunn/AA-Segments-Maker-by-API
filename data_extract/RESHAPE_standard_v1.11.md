@@ -1,5 +1,5 @@
-# RESHAPE_standard_v1.10.py  
-<sub>2026-11-12  Jonghyun Park w/ Claude</sub>  
+# RESHAPE_standard_v1.11.py  
+<sub>2026-12-15  Jonghyun Park w/ Claude</sub>  
 
 `extract_data_v*.py` 가 site 별로 떨군 추출 CSV(`stack_data_extract_*`, 구버전 `extract_data_*`) 들을 **하나로 합치고(union) 보기 좋게 정리**해주는 범용 정제 스크립트.
 특정 디멘션(`campaign`, `evar26` 등)에 묶이지 않는다 — 디멘션 컬럼을 **자동 감지**하므로, 어떤 추출본이든 거의 설정 없이 그대로 돌릴 수 있다.
@@ -131,6 +131,7 @@ panel/table/reportlet 이름에 **product 키워드**(`Multi Purchase` / `Multi 
 | `SITE_CODE_RENAME` | 출력 SITE CODE 표기 치환 dict | 구코드→정식코드 정리할 때 |
 | `SITE_CODE_STRIP_OLD` | `_old` 접미사 일괄 제거 (기본 True) | 구 suite 코드 그대로 두고 싶을 때만 False |
 | `BREAKDOWN_ROWS_MODE` | v3.5 breakdown 행 처리 (`include`/`exclude`/`only`) | 총계만·breakdown만 필요할 때 |
+| `CURRENCY_DATE_MODE` (+ `CURRENCY_FIXED_DATE`, `CURRENCY_CUTOFF_DATES`, `CURRENCY_CONSTANT_YOY`) | 어느 날 환율로 환산할지 (v1.11). 아래 "v1.11" 절 참고 | site 마다 종료일이 다르거나, 차수별 환율을 고정하거나, YoY 에서 환율 효과를 뺄 때 |
 | `APPLY_CURRENCY` · `CURRENCY_CSV` · `CURRENCY_METRIC_KEYWORD` | revenue 환율 적용 | 금액 metric 환산할 때 |
 | `DROP_ZERO_VALUE` | VALUE==0 행 제외 | 0 행이 많아 빼고 싶을 때 |
 | `INCLUDE_REPORTLET` | 검수용 reportlet 컬럼 추가 | 출처 확인 필요할 때 |
@@ -160,7 +161,7 @@ rsid, start_date, end_date, value_n, metric_origin, metric, [variable], <디멘�
 ## 실행
 
 ```bash
-python RESHAPE_standard_v1.10.py
+python RESHAPE_standard_v1.11.py
 ```
 - 같은 폴더에 `site_registry.py` 필요 (site_code → 국가/rsid)
 - `ADD_CATEGORY_COLUMN=True` 면 같은 폴더에 `product_category.yaml` 필요 (없고 키워드 매칭 행 있으면 경고 후 분류 skip)
@@ -177,6 +178,26 @@ python RESHAPE_standard_v1.10.py
 ## 의존성
 
 표준 라이브러리(csv, re, pathlib 등) + `pyyaml`(category 분류용) + 같은 폴더 `site_registry.py`.
+
+## v1.11 (2026-12-15) - 환율 기준 날짜 선택 `CURRENCY_DATE_MODE`
+
+revenue 를 어느 날 환율로 USD 로 바꿀지 고른다. 기본 `"cutoff"` 는 v1.10 과 결과가 같다.
+
+| 값 | 쓰는 환율 | 쓸 때 |
+|---|---|---|
+| `"cutoff"` (기본) | 전 site 를 `sites_input.csv` 의 max `end_date` 로 통일. 작년 행은 그 1년 전 | 보통의 차수 리포트 |
+| `"site_end"` | 각 행의 `end_date` | site 마다 종료일이 다를 때 |
+| `"site_start"` | 각 행의 `start_date` | 시작일 기준 환산 |
+| `"site_cutoff"` | 각 site 가 끝난 차수의 cutoff. `CURRENCY_CUTOFF_DATES` 중 `end_date` 당일이나 그 뒤 첫 날짜 | 일찍 끝난 site 를 그 차수 환율로 고정할 때 |
+| `"fixed"` | `CURRENCY_FIXED_DATE` 한 날짜. 작년 행은 그 1년 전 | 정해진 기준일이 있을 때 |
+| `"period_avg"` | `start_date` ~ `end_date` 매일 환율의 평균 | 긴 기간, 환율 변동이 클 때 |
+| `"month_avg"` | `end_date` 가 속한 달의 매일 환율 평균 | 월별 쪼개기 결과 |
+
+- `CURRENCY_CONSTANT_YOY = True`: 작년 행도 올해 환율로 환산해 YoY 에서 환율 효과를 뺀다 (constant currency). 위 모든 방식과 같이 쓸 수 있다.
+- `"cutoff"` 가 아니면 행마다 필요한 날짜를 모아 `currency_csv_from_xecom.py` (2026-12-15 이후 판) 에 넘긴다. `currency.csv` 의 기존 날짜 열은 두고 없는 날짜 열만 더한다.
+- 평균 방식은 날짜 수만큼 xe.com 에서 받으므로 하루에 2초쯤 걸린다 (한 번 받은 날짜는 다시 받지 않음).
+- 어제보다 뒤 날짜는 환율표가 아직 없어 어제 환율을 쓴다.
+- 환율을 못 찾은 행은 `rate=1.0` 으로 나가고 실행 끝에 site, 날짜별로 경고한다. 평균에서 일부 날짜만 있으면 있는 날짜로 평균하고 따로 경고한다.
 
 ## v1.10 (2026-11-12) — 날짜 폴더 선택 `INPUT_DATE_DIR`
 
@@ -196,7 +217,7 @@ INPUT_DATE_DIR = ""         # output/ 루트 (날짜 폴더를 안 쓰는 종전
 ### 매일 반복 추출할 때 쓰는 법
 
 1. `extract_data_v5.1.py` (`OUTPUT_DATE_SUBDIR=True`) → `output/261106/` 생성
-2. `RESHAPE_standard_v1.10.py` (`INPUT_DATE_DIR="latest"`) → 같은 폴더에 `_union_standard_*`
+2. `RESHAPE_standard_v1.11.py` (`INPUT_DATE_DIR="latest"`) → 같은 폴더에 `_union_standard_*`
 3. **부분 재추출** — 기간이 바뀐 site 만 `python extract_data_v5.1.py --site de --site in` 으로 다시 뽑고,
    나머지 site 의 `stack_data_extract_*` 는 전날 폴더에서 오늘 폴더로 **복사**한다. RESHAPE 는 오늘 폴더만 보고 전체 site 를 합친다.
 4. **제외 처리** — 이번 회차에서 빠질 site 파일은 그 날짜 폴더의 `old/` 로 옮긴다. RESHAPE 는 하위 폴더를 읽지 않는다.

@@ -44,7 +44,7 @@ seg_make_ref_us_CSV = "seg_make_ref_us_260526_1308.csv"   # 빈 값이면 폴더
 COMMON_SEGMENT_REF      = ""   # 예: "sXXXXXXXXX_<US_캠페인_Main_Page_segment_id>"
 COMMON_SEGMENT_REF_NAME = ""   # 예: "[CAMPAIGN NAME] US_Campaign Main Page_Evar" — 박혀 있으면 dsl 에 named container wrap (`'<name>'!hit(@<id>)`)
 REF_SEGMENT_NAME   = "US_Campaign Main Page_Evar"   # cache 에서 name partial 매칭 → id + name 자동 결정
-CACHE_NAME         = "26sw_evar_us,add_to_cart_us"   # 콤마 분리 — 두 cache 다 lookup (Campaign Main + ATC)
+CACHE_NAME         = "campaign_evar_us,add_to_cart_us"   # 콤마 분리 — 두 cache 다 lookup (Campaign Main + ATC)
 
 # 이름 변환 룰 (캠페인 시즌 변경 시)
 NAME_CAMPAIGN_BEFORE = "[CAMPAIGN NAME]"
