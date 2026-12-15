@@ -1,0 +1,5 @@
+local_settings.yaml
+_jobs/
+_backup/
+__pycache__/
+.pytest_cache/

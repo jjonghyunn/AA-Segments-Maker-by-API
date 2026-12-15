@@ -1,0 +1,121 @@
+# ui.py
+# 2026-12-15  Jonghyun Park w/ Claude
+"""화면 공통 부품: 스타일, 머리말, 상태 칩, 명령 상자, 작업 추적."""
+from __future__ import annotations
+
+import time
+
+import streamlit as st
+
+from .jobs import STATUS_LABEL, elapsed, show_cmd
+
+CSS = """
+<style>
+@import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css');
+html, body, [class*="css"], .stMarkdown, button, input, textarea, select { font-family: 'Pretendard Variable', Pretendard, sans-serif !important; }
+code, pre, .stCode { font-family: 'D2Coding', Consolas, monospace !important; }
+.block-container { padding-top: 2.2rem; max-width: 1280px; }
+.pg-eyebrow { font-size: .78rem; letter-spacing: .06em; text-transform: uppercase; color: var(--text-color); opacity: .55; margin-bottom: .1rem; }
+.pg-title { font-size: 1.7rem; font-weight: 700; margin: 0 0 .25rem 0; }
+.pg-desc { opacity: .75; margin-bottom: 1.1rem; }
+.chip { display: inline-block; padding: .08rem .55rem; border-radius: 999px; font-size: .78rem; font-weight: 600; margin-right: .3rem; border: 1px solid transparent; }
+.chip-ok { background: rgba(34,160,90,.12); color: #1d8a4e; border-color: rgba(34,160,90,.25); }
+.chip-warn { background: rgba(230,150,20,.13); color: #b06d00; border-color: rgba(230,150,20,.3); }
+.chip-err { background: rgba(220,60,60,.12); color: #c23030; border-color: rgba(220,60,60,.28); }
+.chip-info { background: rgba(60,120,220,.11); color: #2d62c4; border-color: rgba(60,120,220,.25); }
+.chip-mute { background: rgba(128,128,128,.12); opacity: .85; border-color: rgba(128,128,128,.2); }
+.tile { border: 1px solid rgba(128,128,128,.22); border-radius: 12px; padding: .8rem 1rem; height: 100%; }
+.tile-k { font-size: .78rem; opacity: .6; }
+.tile-v { font-size: 1.45rem; font-weight: 700; line-height: 1.3; }
+.tile-s { font-size: .8rem; opacity: .7; }
+.kind-write { color: #c23030; font-weight: 700; }
+.kind-read { color: #2d62c4; font-weight: 700; }
+.kind-local { color: #1d8a4e; font-weight: 700; }
+</style>
+"""
+
+TONE = {"done": "ok", "running": "info", "queued": "mute", "failed": "err", "stopped": "warn",
+        "cancelled": "mute", "interrupted": "warn"}
+KIND_LABEL = {"write": "AA 반영", "read": "AA 조회", "local": "로컬"}
+
+
+def style():
+    st.markdown(CSS, unsafe_allow_html=True)
+
+
+def page_header(eyebrow: str, title: str, desc: str = ""):
+    st.markdown(f'<div class="pg-eyebrow">{eyebrow}</div><div class="pg-title">{title}</div>'
+                + (f'<div class="pg-desc">{desc}</div>' if desc else ""), unsafe_allow_html=True)
+
+
+def chip(text: str, tone: str = "mute") -> str:
+    return f'<span class="chip chip-{tone}">{text}</span>'
+
+
+def chips(*items: tuple[str, str]):
+    st.markdown(" ".join(chip(t, k) for t, k in items), unsafe_allow_html=True)
+
+
+def status_chip(status: str) -> str:
+    return chip(STATUS_LABEL.get(status, status), TONE.get(status, "mute"))
+
+
+def kind_chip(kind: str) -> str:
+    return chip(KIND_LABEL.get(kind, kind), {"write": "err", "read": "info", "local": "ok"}.get(kind, "mute"))
+
+
+def tile(col, k: str, v, s: str = ""):
+    col.markdown(f'<div class="tile"><div class="tile-k">{k}</div><div class="tile-v">{v}</div>'
+                 f'<div class="tile-s">{s}</div></div>', unsafe_allow_html=True)
+
+
+def cmd_box(cmd: list[str], cwd: str = ""):
+    with st.expander("실행 명령 (터미널에서 그대로 실행 가능)", expanded=False):
+        st.code((f"cd \"{cwd}\"\n" if cwd else "") + show_cmd(cmd), language="bash")
+
+
+def jm():
+    from .state import job_manager
+    return job_manager()
+
+
+def track(jid: str | None, height: int = 320, key: str = ""):
+    """작업 1개의 상태 + 로그 꼬리. 실행 중이면 2초마다 새로고침."""
+    if not jid:
+        return None
+    m = jm().get(jid)
+    if not m:
+        return None
+
+    @st.fragment(run_every=2 if m["status"] in ("queued", "running") else None)
+    def _box():
+        meta = jm().get(jid) or m
+        st.markdown(f"{status_chip(meta['status'])} **{meta['label']}** "
+                    f"<span style='opacity:.6'>| {elapsed(meta)}</span>", unsafe_allow_html=True)
+        log = jm().read_log(jid, tail=400)
+        st.code(log or "(출력 대기 중)", language="text", height=height)
+        if meta["status"] in ("queued", "running"):
+            if st.button("중지", key=f"stop_{jid}_{key}", icon=":material/stop:"):
+                jm().stop(jid)
+                st.rerun()
+        elif meta["status"] == "done" and meta.get("outputs"):
+            with st.expander(f"새로 생긴 파일 {len(meta['outputs'])}개"):
+                for p in meta["outputs"][:60]:
+                    st.caption(p)
+        if meta.get("note"):
+            st.caption(meta["note"])
+    _box()
+    return m
+
+
+def running_banner():
+    run = jm().running()
+    q = jm().queued()
+    if run or q:
+        names = ", ".join(r["label"] for r in run[:3])
+        st.sidebar.info(f"실행 중 {len(run)}개 | 대기 {len(q)}개\n\n{names}", icon=":material/sync:")
+
+
+def wait_rerun(sec: float = 0.6):
+    time.sleep(sec)
+    st.rerun()

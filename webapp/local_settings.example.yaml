@@ -1,0 +1,19 @@
+# local_settings.example.yaml
+# 이 파일을 local_settings.yaml 로 복사해 값을 채운다. local_settings.yaml 은 git 에 올리지 않는다.
+
+# 내 AA numeric loginId (utils/find_user_id.py 로 확인). '내 프로젝트' 판정에 쓴다
+me: 0
+
+# 공유, owner 이관을 받을 수 있는 사람 (화면에서 이 목록에서만 고른다)
+team:
+  # 100000001: teammate.one
+  # 100000002: teammate.two
+
+# AA 반영을 막을 project id (고객과 같이 보는 워크스페이스 등)
+block_projects: []
+
+# 예약 추출이 끝나면 결과 메일을 받을 주소 (비우면 안 보냄, Outlook 데스크톱 필요)
+mail_to: ""
+
+# 작업 폴더 후보를 찾을 상위 폴더 (비우면 이 도구 폴더의 상위 폴더)
+root_parent: ""

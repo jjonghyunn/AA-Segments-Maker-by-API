@@ -1,5 +1,5 @@
 # AA-Segments-Maker-by-API  
-<sub>2026-09-15  Jonghyun Park w/ Claude</sub>  
+<sub>2026-12-15  Jonghyun Park w/ Claude</sub>  
 
 Adobe Analytics 세그먼트 및 Workspace 데이터 자동화 도구 모음.
 
@@ -37,7 +37,8 @@ AA-Segments-Maker-by-API/
 ├── segment_share/          # 본인 owner segment 키워드 매칭 → 일괄 share 추가
 ├── project_share_owner/    # 프로젝트(Workspace) 일괄 share / owner 이관 (MODE 상수로 전환)
 ├── column_filler/          # tb_column_name_mapping 빈 컬럼 유사도 자동 채움
-└── (루트 유지)             cleanup_recent_json.py, requirements.txt, LICENSE
+├── webapp/                 # 위 도구들을 브라우저 화면에서 실행 (Streamlit, run_web.py / run_web.bat)
+└── (루트 유지)             cleanup_recent_json.py, requirements.txt, LICENSE, run_web.py, run_web.bat, .streamlit/
 ```
 
 > 구버전은 정리 완료 (2026-06-17). 활성 경로엔 항상 최신 1개만.
@@ -116,6 +117,15 @@ Workspace 리포트 데이터를 API로 추출 → CSV 출력. dimension 칼럼 
 | `panel_maker/` | source project 의 panel(들) 을 빈 target project 로 복제 + segment ID 자동 swap. panel_contents (CC 패턴) / panel_contents_recomm (recomm fallback) |
 | `segment_share/` | 본인 owner segment 중 키워드 매칭된 것에 SHARE_USER_IDS 일괄 추가 (`POST /componentmetadata/shares`) |
 | `project_share_owner/` | 프로젝트(Workspace) 일괄 share / owner 이관 — `MODE` 상수로 `share` / `owner` / `both` 전환 |
+
+### webapp/ - 웹 화면
+
+| 도구 | 설명 |
+|---|---|
+| `run_web.py` / `run_web.bat` (루트) | 웹 화면 실행 (http://localhost:8510, 이 PC 에서만). 처음엔 `webapp/local_settings.example.yaml` 을 `local_settings.yaml` 로 복사해 채운다 |
+| `webapp/run_with.py` | 공통 실행기. 스크립트를 고치지 않고 설정 상수를 그 실행에만 바꿔 넣는다 (`--set NAME=값`) |
+
+도구별 화면, 미리보기 후 반영, Workspace(추출 폴더) 관리, site / 권역별 추출 예약, 세그 / 프로젝트 공유. 자세한 내용은 [`webapp/README.md`](webapp/README.md).
 
 ### 기타 도구
 

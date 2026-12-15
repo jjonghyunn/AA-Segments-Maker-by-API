@@ -1,0 +1,64 @@
+# 테마: 오른쪽 위 ⋮ 메뉴 > Settings 에서 라이트 / 다크 / 시스템 설정 중 고름 (사람마다 브라우저에 저장)
+[theme]
+baseFontSize = 13
+baseRadius = "0.6rem"
+showWidgetBorder = true
+font = "Pretendard, sans-serif"
+headingFont = "Pretendard, sans-serif"
+codeFont = "Consolas, Menlo, monospace"
+
+[theme.light]
+primaryColor = "#4F46E5"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F4F5F8"
+textColor = "#111827"
+linkColor = "#4F46E5"
+borderColor = "#E5E7EB"
+
+[theme.light.sidebar]
+backgroundColor = "#F8F9FB"
+secondaryBackgroundColor = "#EEF0F4"
+
+[theme.dark]
+primaryColor = "#818CF8"
+backgroundColor = "#0E1117"
+secondaryBackgroundColor = "#1C212B"
+textColor = "#E5E7EB"
+linkColor = "#A5B4FC"
+borderColor = "#2A2F3A"
+
+[theme.dark.sidebar]
+backgroundColor = "#12161E"
+secondaryBackgroundColor = "#1C212B"
+
+[[theme.fontFaces]]
+family = "Pretendard"
+url = "https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/woff2/Pretendard-Regular.woff2"
+weight = 400
+
+[[theme.fontFaces]]
+family = "Pretendard"
+url = "https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/woff2/Pretendard-Medium.woff2"
+weight = 500
+
+[[theme.fontFaces]]
+family = "Pretendard"
+url = "https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/woff2/Pretendard-SemiBold.woff2"
+weight = 600
+
+[[theme.fontFaces]]
+family = "Pretendard"
+url = "https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/woff2/Pretendard-Bold.woff2"
+weight = 700
+
+[server]
+maxUploadSize = 200
+port = 8510
+address = "localhost"   # 이 PC 에서만 열림. 다른 PC 에 열면 누구나 AA 반영을 실행할 수 있다
+headless = false   # true면 브라우저가 자동으로 안 열림 (서버에 올릴 때만 true)
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "viewer"   # 개발자 메뉴는 숨기고 Settings(테마 선택)는 남김
