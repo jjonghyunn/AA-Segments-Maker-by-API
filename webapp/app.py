@@ -22,7 +22,7 @@ from core import nav, settings  # noqa: E402
 from core.paths import APP_VERSION, COPYRIGHT  # noqa: E402
 from core.tools import MENUS, TOOLS  # noqa: E402
 from core.ui import copyright_footer, running_banner, style  # noqa: E402
-from views import (dashboard, files, guide, health, jobs_view, project_share, schedule, seg_lookup, users,  # noqa: E402
+from views import (chatbot, dashboard, files, guide, health, jobs_view, project_share, schedule, seg_lookup, users,  # noqa: E402
                    seg_share, tool_page, workspaces)
 
 st.set_page_config(page_title="AA Segment Maker", page_icon=":material/segment:", layout="wide")
@@ -86,4 +86,5 @@ sidebar_root()
 nav_ = st.navigation(pages, expanded=True)
 running_banner()
 copyright_footer(f"{COPYRIGHT} | Web UI {APP_VERSION}")
+chatbot.render(nav_.title)      # 화면이 중간에 멈춰도(st.stop) 보이도록 먼저 그린다
 nav_.run()

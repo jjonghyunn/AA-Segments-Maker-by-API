@@ -1,7 +1,7 @@
 # 테마: 오른쪽 위 ⋮ 메뉴 > Settings 에서 라이트 / 다크 / 시스템 설정 중 고름 (사람마다 브라우저에 저장)
 [theme]
 baseFontSize = 13
-baseRadius = "0.6rem"
+baseRadius = "1.2rem"
 showWidgetBorder = true
 font = "Pretendard, sans-serif"
 headingFont = "Pretendard, sans-serif"

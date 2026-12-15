@@ -4,3 +4,4 @@ pyyaml
 openpyxl
 requests
 aanalytics2
+# anthropic          # 챗봇에 Claude API 키를 연결할 때만

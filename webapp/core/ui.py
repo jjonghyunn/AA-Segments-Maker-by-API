@@ -17,14 +17,17 @@ code, pre, .stCode { font-family: 'D2Coding', Consolas, monospace !important; }
 .block-container { padding-top: 2.2rem; max-width: 1280px; }
 .pg-eyebrow { font-size: .78rem; letter-spacing: .06em; text-transform: uppercase; color: var(--text-color); opacity: .55; margin-bottom: .1rem; }
 .pg-title { font-size: 1.7rem; font-weight: 700; margin: 0 0 .25rem 0; }
-.pg-desc { opacity: .75; margin-bottom: 1.1rem; }
+.pg-desc { font-size: .875rem; line-height: 1.5; opacity: .7; margin-bottom: 1.1rem; }
 .chip { display: inline-block; padding: .08rem .55rem; border-radius: 999px; font-size: .78rem; font-weight: 600; margin-right: .3rem; border: 1px solid transparent; }
 .chip-ok { background: rgba(34,160,90,.12); color: #1d8a4e; border-color: rgba(34,160,90,.25); }
 .chip-warn { background: rgba(230,150,20,.13); color: #b06d00; border-color: rgba(230,150,20,.3); }
 .chip-err { background: rgba(220,60,60,.12); color: #c23030; border-color: rgba(220,60,60,.28); }
 .chip-info { background: rgba(60,120,220,.11); color: #2d62c4; border-color: rgba(60,120,220,.25); }
 .chip-mute { background: rgba(128,128,128,.12); opacity: .85; border-color: rgba(128,128,128,.2); }
-.tile { border: 1px solid rgba(128,128,128,.22); border-radius: 12px; padding: .8rem 1rem; height: 100%; }
+.tile { border: 1px solid rgba(128,128,128,.22); border-radius: 22px; padding: .8rem 1rem; height: 100%; }
+[data-testid="stAlertContainer"], [data-testid="stCode"] pre, [data-testid="stFileUploaderDropzone"],
+[data-testid="stDataFrameResizable"], [data-testid="stExpander"] details { border-radius: 16px !important; }
+label:has(> span > input[type="checkbox"]:not([role="switch"])) > div:not([data-testid]) { border-radius: 5px !important; }   /* 동그래지면 라디오처럼 보인다 */
 .tile-k { font-size: .78rem; opacity: .6; }
 .tile-v { font-size: 1.45rem; font-weight: 700; line-height: 1.3; }
 .tile-s { font-size: .8rem; opacity: .7; }

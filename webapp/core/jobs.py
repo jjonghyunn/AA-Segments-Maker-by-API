@@ -91,7 +91,7 @@ class JobManager:
 
     def list_jobs(self, limit: int | None = None) -> list[dict]:
         metas = []
-        for p in JOBS_DIR.glob("*.json"):
+        for p in JOBS_DIR.glob("[0-9]*_[0-9]*_*.json"):
             try:
                 metas.append(json.loads(p.read_text(encoding="utf-8")))
             except Exception:  # noqa: BLE001
