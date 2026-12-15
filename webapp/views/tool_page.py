@@ -403,11 +403,11 @@ def breakdown_inputs(meta: scriptmeta.Meta, key: str) -> list[str]:
         want = have                             # 스크립트가 bd5 이상까지면 bd4 이상 켬 = 그대로
     if enabled and BD_DEPTH_ARG in names and want != have:
         out += [BD_DEPTH_ARG, str(want)]
-    if deepest and BD_PARENT_ARG in names:
-        parent_default = bool(_const(meta, "INCLUDE_PARENT_ROWS", True))
+    parent_default = bool(_const(meta, "INCLUDE_PARENT_ROWS", True))
+    if deepest and BD_PARENT_ARG in names and parent_default:      # 기본이 꺼짐이면 '기타 설정' 에서 바꾼다
         keep = st.toggle("총계 행도 같이  :gray[끄면 쪼갠 행만 남깁니다. 속도는 같음]", value=parent_default,
                          key=f"bdpar_{key}")
-        if not keep and parent_default:
+        if not keep:
             out.append(BD_PARENT_ARG)
     return out
 
@@ -417,7 +417,22 @@ YEAR_ARG, YEAR_CONST = "--year-offsets", "YEAR_OFFSETS"
 YEAR_CHOICES = [(0, "올해"), (-1, "작년"), (-2, "2년 전")]   # 그보다 옛날은 AA R/S 보존 기간 밖일 수 있어 뺌
 # 직전 구간 스위치 (--prior-offsets). 0 = 본기간, -1 = 바로 앞 같은 길이 구간 ...
 PRIOR_ARG, PRIOR_CONST = "--prior-offsets", "PRIOR_OFFSETS"
-PRIOR_CHOICES = [(0, "본기간"), (-1, "직전 구간"), (-2, "그 앞 구간")]
+PRIOR_CHOICES = [(0, "본기간"), (-1, "직전 구간"), (-2, "그 앞 구간 (2번째 앞)")]
+# 스위치마다 다른 ? 설명
+YEAR_HELP = {
+    0: "sites_input 에 적은 날짜 그대로.",
+    -1: "1년 전 같은 날짜 (월, 일은 그대로 연도만 -1). sites_input 에 last_year_start, last_year_end 를 적은 site 는 그 기간으로 뽑습니다. "
+        "파일 이름에 _y(연도) 가 붙습니다.",
+    -2: "2년 전 같은 날짜 (연도만 -2). sites_input 의 last_year 칸은 쓰지 않습니다. 파일 이름에 _y(연도) 가 붙습니다. "
+        "site 마다 AA R/S 보존 기간이 달라 빈 결과가 나올 수 있습니다.",
+}
+PRIOR_HELP = {
+    0: "sites_input 에 적은 시작일 ~ 종료일.",
+    -1: "본기간 바로 앞, 같은 일수. 예: 본기간 5/14 ~ 5/17 (4일) → 5/10 ~ 5/13. sites_input 에 prior_start, prior_end 를 적은 "
+        "site 는 그 기간으로 뽑습니다. 파일 이름에 _prior, period_type 열에 prior 로 구분됩니다.",
+    -2: "직전 구간보다 한 번 더 앞, 같은 일수. 예: 본기간 5/14 ~ 5/17 (4일) → 5/6 ~ 5/9. 직전 구간의 변화가 일시적인지 "
+        "한 번 더 견줘 볼 때 씁니다. 파일 이름에 _prior2, period_type 열에 prior2 로 구분됩니다.",
+}
 # 동시 site 수 (--site-workers) + 이 PC 기준 권장값 버튼
 SITEW_ARG, SITEW_CONST = "--site-workers", "SITE_WORKERS"
 # 위 스위치가 맡는 상수는 '설정' 칸에서 뺀다 (같은 값을 두 군데서 고치지 않게)
@@ -428,6 +443,94 @@ DTM_ARG, DTM_CONST = "--daily-time-mode", "DAILY_TIME_MODE"
 DTM_CHOICES = [("continuous", "연속 한 구간"), ("repeat", "매일 같은 시간대")]
 PSPLIT_ALIASES = ["--monthly", "--no-monthly"]      # 구 별칭. 위 버튼과 같은 일이라 화면에서 뺀다
 ARG_OWNED_CONSTS = {YEAR_ARG: YEAR_CONST, PRIOR_ARG: PRIOR_CONST, SITEW_ARG: SITEW_CONST, PSPLIT_ARG: PSPLIT_CONST, DTM_ARG: DTM_CONST}
+# 아래 '입력' 칸이 이미 맡는 상수 → '기타 설정' 에서 뺀다. 인자 → (상수 후보, 뺄 수 있는 조건)
+#   조건이 필요한 이유: 켜기만 되는 인자(--no-parent-rows 등)는 스크립트 기본이 이미 켜짐이면 화면에서 되돌릴 수 없다.
+#   그때는 상수를 남기고 인자 칸을 뺀다 (arg_inputs 의 stuck)
+ARG_DUP_CONSTS = {
+    "--workers": (("MAX_WORKERS",), None),
+    "--limit": (("LIMIT_LV1", "LIMIT"), None),
+    "--limit-bd": (("LIMIT_BD",), None), "--limit-bd2": (("LIMIT_BD2",), None),
+    "--limit-bd3": (("LIMIT_BD3",), None), "--limit-bd4": (("LIMIT_BD4",), None),
+    "--breakdown-max-depth": (("BREAKDOWN_MAX_DEPTH",), None),
+    "--breakdown-top-n": (("BREAKDOWN_TOP_N",), None),
+    "--breakdown-dims": (("BREAKDOWN_DIMENSIONS",), lambda v: not v),
+    "--no-parent-rows": (("INCLUDE_PARENT_ROWS",), lambda v: v is True),
+    "--include-global-for-us": (("INCLUDE_GLOBAL_FOR_US",), lambda v: v is False),
+    "--estimate": (("ESTIMATE_ONLY",), lambda v: v is False),
+}
+BD_ENABLED_CONST = "BREAKDOWN_ENABLED"       # 켜져 있으면 bd1 끄기와 같은 일이라 뺀다
+
+
+def dup_consts(meta: scriptmeta.Meta) -> tuple[set[str], set[str]]:
+    """('기타 설정' 에서 뺄 상수, 대신 빼야 하는 인자)"""
+    names = {a.name for a in meta.args}
+    drop, stuck = set(), set()
+    for arg, (consts, ok) in ARG_DUP_CONSTS.items():
+        c = next((meta.consts[n] for n in consts if n in meta.consts), None)
+        if arg not in names or c is None:
+            continue
+        if ok is None or (c.literal and ok(c.value)):
+            drop.add(c.name)
+        else:
+            stuck.add(arg)
+    if BD_DEPTH_ARG in names and _const(meta, BD_ENABLED_CONST, False) is True:
+        drop.add(BD_ENABLED_CONST)
+    return drop, stuck
+
+
+# US 구 R/S 행의 공용([Global]) 패널 스위치. 날짜가 아니라 US_SITE_CODE 행(보통 us_old)에만 듣는다
+GLOBAL_US_ARG = "--include-global-for-us"
+
+
+def _input_sites(paths: list[Path], key: str) -> set[str] | None:
+    """지금 뽑을 site 코드 (sites_input 에서 # 줄 제외, 'site' 칸이 있으면 그것만). 못 읽으면 None"""
+    from core import safety
+    p = next((x for x in paths if "sites" in x.name.lower() and x.exists()), None)
+    if p is None:
+        return None
+    try:
+        rows = safety.read_sites(p)
+    except Exception:  # noqa: BLE001
+        return None
+    codes = {(r.get("site_code") or "").lower() for r in rows}
+    codes = {c for c in codes if c and not c.startswith("#")}
+    only = {x.lower() for x in argdocs.split_values(st.session_state.get(f"a_{key}_--site", "") or "", "line")}
+    return codes & only if only else codes
+
+
+def global_us_input(meta: scriptmeta.Meta, key: str, sets: dict[str, str], paths: list[Path]) -> list[str]:
+    import ast
+
+    def val(name, default):
+        try:
+            return ast.literal_eval(sets[name]) if name in sets else _const(meta, name, default)
+        except Exception:  # noqa: BLE001
+            return default
+
+    us = str(val("US_SITE_CODE", "us_old") or "us_old").lower()
+    own = [str(x).lower() for x in (val("SITE_PANEL_SITES", []) or [])]      # 전용 패널을 등록한 site
+    targets = own or [us]
+    who = ", ".join(targets)
+    common = "공용 패널" if own else "[Global] 패널"
+    on = st.toggle(f"{who} 도 {common}까지 뽑기  :gray[보통 꺼 둡니다]", key=f"a_{key}_{GLOBAL_US_ARG}",
+                   help=f"끄면 {who} 행은 자기 패널만, 켜면 {common}도 같이 뽑습니다. 다른 site 행은 이 버튼과 상관없습니다.\n\n"
+                        f"날짜로 정하는 버튼이 아닙니다. 프로젝트에 {who} 전용 패널이 없고 {common}만 있을 때 켭니다.")
+    codes = _input_sites(paths, key)
+    if codes is not None:
+        hit = [t for t in targets if t in codes]
+        new = us[:-4] if not own and us.endswith("_old") else ""
+        if not hit:
+            _small(f"지금 입력에는 {who} 행이 없어 켜도 꺼도 결과가 같습니다.", BD_NOTE_COLOR)
+        elif new and new in codes:
+            if on:
+                _small(f"⚠ {us} 와 {new} 행이 둘 다 있습니다. {us} 전용 패널이 따로 있는 프로젝트면 "
+                       "미국 값이 중복될 수 있습니다.", BD_WARN_COLOR)
+            else:
+                _small(f"{us} 는 [US] 패널, {new} 는 [Global] 패널을 뽑습니다. "
+                       "[Global] 패널만 있는 프로젝트면 켜세요.", BD_NOTE_COLOR)
+        elif not on:
+            _small(f"{', '.join(hit)} 행이 있습니다. 프로젝트에 {common}만 있으면 켜세요 (꺼 두면 그 행은 빈 결과).", BD_NOTE_COLOR)
+    return [GLOBAL_US_ARG] if on else []
 
 
 def period_inputs(meta: scriptmeta.Meta, key: str, has_dtm: bool) -> list[str]:
@@ -456,7 +559,7 @@ def period_inputs(meta: scriptmeta.Meta, key: str, has_dtm: bool) -> list[str]:
 
 
 def offset_inputs(meta: scriptmeta.Meta, key: str, arg: str, const: str, choices, title: str,
-                  note_on: str) -> list[str]:
+                  helps: dict[int, str]) -> list[str]:
     """정수 목록 인자(0,-1 ...)를 켜고 끄는 스위치로. 스크립트 기본과 다를 때만 명령줄로"""
     cur = _const(meta, const, [0])
     cur = [int(x) for x in cur] if isinstance(cur, (list, tuple)) else [0]
@@ -466,7 +569,7 @@ def offset_inputs(meta: scriptmeta.Meta, key: str, arg: str, const: str, choices
     for (off, label), c in zip(choices, cols):
         with c:
             if st.toggle(label, value=off in cur, key=f"off_{key}_{arg}_{off}",
-                         help=None if off == 0 else note_on):
+                         help=helps.get(off)):
                 picked.append(off)
     extra = [x for x in cur if x not in {o for o, _ in choices}]
     if extra:
@@ -506,9 +609,10 @@ def site_workers_input(meta: scriptmeta.Meta, key: str) -> list[str]:
     return [SITEW_ARG, str(int(n))] if n and n != default else []
 
 
-def arg_inputs(meta: scriptmeta.Meta, tool: Tool, key: str) -> list[str]:
+def arg_inputs(meta: scriptmeta.Meta, tool: Tool, key: str, sets: dict[str, str] | None = None,
+               in_paths: list[Path] | None = None) -> list[str]:
     out = []
-    hide = {tool.apply_flag, "-h", "--help", *tool.hidden_args}
+    hide = {tool.apply_flag, "-h", "--help", *tool.hidden_args, *dup_consts(meta)[1]}
     names = {a.name for a in meta.args}
     bd_mode = BD_DEPTH_ARG in names and BD_LEVELS[0][0] in names
     if bd_mode:
@@ -522,13 +626,13 @@ def arg_inputs(meta: scriptmeta.Meta, tool: Tool, key: str) -> list[str]:
         with st.container(border=True):
             out += offset_inputs(meta, key, YEAR_ARG, YEAR_CONST, YEAR_CHOICES,
                                  "**뽑을 연도**  :gray[sites_input 날짜를 연도만 옮겨 같은 기간을 뽑습니다. 여러 개 켜면 연도별로 따로]",
-                                 "파일 이름에 _y(연도) 가 붙습니다. 옛날 연도는 site 마다 AA R/S 보존 기간이 달라 빈 결과가 나올 수 있습니다")
+                                 YEAR_HELP)
     if PRIOR_ARG in names:
         hide.add(PRIOR_ARG)
         with st.container(border=True):
             out += offset_inputs(meta, key, PRIOR_ARG, PRIOR_CONST, PRIOR_CHOICES,
-                                 "**뽑을 구간**  :gray[직전 구간 = 본기간 바로 앞, 같은 일수]",
-                                 "파일 이름에 _prior 가 붙고 period_type 열로 구분됩니다")
+                                 "**뽑을 구간**  :gray[모두 같은 일수. 예: 본기간 5/14 ~ 5/17 → 직전 5/10 ~ 5/13 → 그 앞 5/6 ~ 5/9]",
+                                 PRIOR_HELP)
     if SITEW_ARG in names:
         hide.add(SITEW_ARG)
         with st.container(border=True):
@@ -548,7 +652,10 @@ def arg_inputs(meta: scriptmeta.Meta, tool: Tool, key: str) -> list[str]:
         box = st.container() if not g else st.expander(f"{g} (선택)", expanded=False)
         with box:
             for a in items:
-                out += _arg_widget(a, docs[a.name], key)
+                if a.name == GLOBAL_US_ARG:
+                    out += global_us_input(meta, key, sets or {}, in_paths or [])
+                else:
+                    out += _arg_widget(a, docs[a.name], key)
     return out
 
 
@@ -558,26 +665,16 @@ def input_files(meta: scriptmeta.Meta, tool: Tool, sets: dict[str, str], script:
         c = meta.consts.get(n)
         if not c:
             continue
-        raw = sets.get(n)
-        val = None
-        if raw is not None:
-            try:
-                import ast
-                val = ast.literal_eval(raw)
-            except Exception:  # noqa: BLE001
-                val = raw
-        elif c.literal:
-            val = c.value
-        if not isinstance(val, str) or not val:
+        # Path(__file__).resolve().parent / "x.csv" 처럼 적힌 상수도 읽는다
+        p = resolve_path_src(sets.get(n, c.src), script, meta.consts)
+        if p is None:
             continue
-        p = Path(val)
-        p = p if p.is_absolute() else script.parent / p
         paths.append(p)
         with st.expander(f"입력 파일 | {n} = {p.name}", expanded=False):
             if p.suffix.lower() == ".csv":
                 if csv_editor(p, f"{key}_{n}"):
                     st.rerun()
-                if "sites" in p.name.lower() and p.exists():
+                if "sites" in p.name.lower() and "daterange" not in p.name.lower() and p.exists():
                     from core import safety
                     for lvl, msg in safety.check_sites(safety.read_sites(p)):
                         (st.error if lvl == "err" else st.warning)(msg)
@@ -625,6 +722,7 @@ def render(tool_id, header: bool = True):
     st.subheader("설정", divider="gray")
     arg_names = {a.name for a in meta.args}
     owned = {c for a, c in ARG_OWNED_CONSTS.items() if a in arg_names}   # 아래 '입력' 스위치가 맡는 상수
+    owned |= dup_consts(meta)[0]
     has_fx = FX_MODE_CONST in meta.consts
     if has_fx:
         owned |= set(FX_OWNED)
@@ -655,7 +753,7 @@ def render(tool_id, header: bool = True):
         if ex:
             with st.expander("쓰는 예", expanded=True, icon=":material/lightbulb:"):
                 st.markdown("\n".join(f"- {x}" for x in ex))
-        args = arg_inputs(meta, tool, key)
+        args = arg_inputs(meta, tool, key, sets, in_paths)
         with st.expander("직접 입력 (고급)", expanded=False):
             extra = st.text_input("명령줄에 그대로 붙일 인자", key=f"x_{key}",
                                   help="위 칸에 없는 인자를 스크립트 명령줄 형식 그대로 넣습니다. 보통은 비워 둡니다.")
