@@ -174,6 +174,14 @@ python webapp/run_with.py panel_collapse/collapse_panel_tables.py --set PROJECT_
 
 ## 버전 이력
 
+### v1.5 (2026-12-15)
+
+- 도구 화면에서 바꾼 값을 이 PC 에 저장. 웹 화면을 껐다 켜거나 다른 메뉴에 다녀와도 남음. 작업 폴더와 화면마다 따로, 스크립트 기본값과 다른 값만 `%LOCALAPPDATA%\aa_segment_maker\form_values.json` 에 적음 (OneDrive, git 밖)
+- '기본값으로' 버튼: 바꾼 값이 있을 때만 켜짐. 스크립트 기본값으로 되돌리고, 되돌리기 전 값은 '이전 값' 에 남김
+- '이전 값' 버튼: 되돌리기 전 값과 실행했던 값을 화면마다 최근 10개까지 다시 불러옴
+- 7일 넘게 안 고친 값이 들어 있으면 확인하라고 알림. 스크립트 기본값이 그 사이 바뀌었으면 예전 값을 쓰지 않고 '이전 값' 으로 옮김
+- 저장하지 않는 것: AA 에 반영 확인 체크, 실행할 버전, 작업 폴더 선택, 모드와 종류 선택, 도구 화면이 아닌 곳(Workspaces, Sharing 등)의 선택
+
 ### v1.4 (2026-12-15)
 
 - Extract 'include global for us' 를 'us_old 도 [Global] 패널까지 뽑기' 로 바꿈. 지금 입력(sites_input)에 us_old, us 행이 있는지 보고 켤지 말지, 또는 영향 없음을 알려 줌 (날짜와는 상관없는 옵션)

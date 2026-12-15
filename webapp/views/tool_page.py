@@ -16,7 +16,7 @@ from pathlib import Path
 
 import streamlit as st
 
-from core import argdocs, projname, scriptmeta, settings, sites
+from core import argdocs, formmem, projname, scriptmeta, settings, sites
 from core.safety import US_SPLIT_LAST_OLD
 from core.fileedit import csv_editor, text_editor
 from core.runpanel import next_steps, run_panel
@@ -147,15 +147,17 @@ def _const_inputs(meta: scriptmeta.Meta, names: list[str], key: str) -> dict[str
         label = n + ("  ⚠ 예시 값" if c.placeholder else "")
         multi = "\n" in c.src or len(c.src) > 90
         if c.literal and isinstance(c.value, bool):
-            v = st.checkbox(label, value=c.value, key=f"c_{key}_{n}", help=help_ or None)
+            formmem.slot(f"c_{key}_{n}", c.value, n)
+            v = st.checkbox(label, key=f"c_{key}_{n}", help=help_ or None)
             if v != c.value:
                 sets[n] = repr(v)
             continue
         ch = CONST_CHOICES.get(n)
         if ch and c.literal and isinstance(c.value, str) and c.value in {v for v, _ in ch[0]}:
             names_ = dict(ch[0])
+            formmem.slot(f"c_{key}_{n}", c.value, n)
             v = st.segmented_control(f"{label}  :gray[{ch[1]}]", list(names_), format_func=names_.get,
-                                     default=c.value, key=f"c_{key}_{n}", selection_mode="single",
+                                     key=f"c_{key}_{n}", selection_mode="single",
                                      help=help_ or None)
             v = c.value if v is None else v
             if v != c.value:
@@ -166,31 +168,33 @@ def _const_inputs(meta: scriptmeta.Meta, names: list[str], key: str) -> dict[str
                 and (c.value or cd):
             # 글자 목록은 한 줄에 하나씩 (따옴표, 대괄호 없이)
             lab = label + (f"  :gray[{cd[0]}]" if cd else "  :gray[한 줄에 하나씩]")
-            v = st.text_area(lab, value="\n".join(c.value), key=f"c_{key}_{n}", help=help_ or None,
+            formmem.slot(f"c_{key}_{n}", "\n".join(c.value), n)
+            v = st.text_area(lab, key=f"c_{key}_{n}", help=help_ or None,
                              height=76, placeholder=(cd[1] if cd else None))
             new_list = [x.strip() for x in v.splitlines() if x.strip()]
             if new_list != c.value:
                 sets[n] = repr(new_list)
             continue
+        formmem.slot(f"c_{key}_{n}", c.value if c.literal and isinstance(c.value, str) and not multi else c.src, n)
         if c.literal and isinstance(c.value, str) and not multi:
             if _looks_like_path(c.value):
                 ca, cb = st.columns([5, 1], vertical_alignment="bottom")
-                v = ca.text_input(label, value=c.value, key=f"c_{key}_{n}", help=help_ or None)
+                v = ca.text_input(label, key=f"c_{key}_{n}", help=help_ or None)
                 folder_button(cb, resolve_path_src(repr(v), meta.path, meta.consts), f"open_{key}_{n}")
             else:
-                v = st.text_input(label, value=c.value, key=f"c_{key}_{n}", help=help_ or None)
+                v = st.text_input(label, key=f"c_{key}_{n}", help=help_ or None)
             if v != c.value:
                 sets[n] = repr(v)
             continue
         if multi:
-            v = st.text_area(label, value=c.src, key=f"c_{key}_{n}", help=help_ or None,
+            v = st.text_area(label, key=f"c_{key}_{n}", help=help_ or None,
                              height=min(220, 40 + 22 * c.src.count("\n")))
         elif c.is_path:
             ca, cb = st.columns([5, 1], vertical_alignment="bottom")
-            v = ca.text_input(label, value=c.src, key=f"c_{key}_{n}", help=help_ or None)
+            v = ca.text_input(label, key=f"c_{key}_{n}", help=help_ or None)
             folder_button(cb, resolve_path_src(v, meta.path, meta.consts), f"open_{key}_{n}")
         else:
-            v = st.text_input(label, value=c.src, key=f"c_{key}_{n}", help=help_ or None)
+            v = st.text_input(label, key=f"c_{key}_{n}", help=help_ or None)
         if v.strip() != c.src.strip():
             sets[n] = v.strip()
     return sets
@@ -232,9 +236,11 @@ def fx_inputs(meta: scriptmeta.Meta, key: str) -> tuple[dict[str, str], list[str
     with st.container(border=True):
         st.markdown("**환율 기준 날짜**  :gray[revenue 를 어느 날 환율로 USD 로 바꿀지]")
         slot = st.container()
-        more = st.toggle("더 많은 옵션 보기", value=yoy0 or cur in dict(FX_MORE), key=f"fxmore_{key}")
+        formmem.slot(f"fxmore_{key}", yoy0 or cur in dict(FX_MORE), "환율 더 많은 옵션")
+        more = st.toggle("더 많은 옵션 보기", key=f"fxmore_{key}")
         names = dict(FX_BASIC + (FX_MORE if more else []))
         k = f"fxmode_{key}"
+        formmem.slot(k, cur, "환율 기준 날짜")
         if st.session_state.get(k) not in names:      # 옵션을 접으면 숨은 방식은 기본으로 돌아간다
             st.session_state[k] = cur if cur in names else "cutoff"
         mode = slot.segmented_control("환율 기준 날짜", list(names), format_func=names.get, key=k,
@@ -247,22 +253,26 @@ def fx_inputs(meta: scriptmeta.Meta, key: str) -> tuple[dict[str, str], list[str
                        "한 번 받은 날짜는 다시 받지 않습니다.", BD_WARN_COLOR)
             if mode == "fixed":
                 d0 = _const(meta, FX_FIXED_CONST, "")
-                d = st.text_input("기준일", value=d0, key=f"fxday_{key}", placeholder="예: 2026-11-30").strip()
+                formmem.slot(f"fxday_{key}", d0, "환율 기준일")
+                d = st.text_input("기준일", key=f"fxday_{key}", placeholder="예: 2026-11-30").strip()
                 if _bad_day(d):
                     stop.append("환율 기준일을 2026-11-30 처럼 넣어 주세요.")
                 if d != d0:
                     sets[FX_FIXED_CONST] = repr(d)
             if mode == "site_cutoff":
                 c0 = _const(meta, FX_CUTOFFS_CONST, [])
-                t = st.text_area("차수별 cutoff 날짜  :gray[한 줄에 하나씩]", value="\n".join(c0), height=100,
+                formmem.slot(f"fxcut_{key}", "\n".join(c0), "차수별 cutoff 날짜")
+                t = st.text_area("차수별 cutoff 날짜  :gray[한 줄에 하나씩]", height=100,
                                  key=f"fxcut_{key}", placeholder="예:\n2026-11-09\n2026-11-16\n2026-11-23")
                 days = [x.strip() for x in t.splitlines() if x.strip()]
                 if not days or any(_bad_day(x) for x in days):
                     stop.append("차수별 cutoff 날짜를 한 줄에 하나씩 2026-11-09 처럼 넣어 주세요.")
                 if days != c0:
                     sets[FX_CUTOFFS_CONST] = repr(days)
+        if more:
+            formmem.slot(f"fxyoy_{key}", yoy0, "작년 값도 올해 환율로")
         yoy = st.toggle("작년 값도 올해 환율로  :gray[YoY 에서 환율 영향을 뺌. 위 방식과 같이 쓸 수 있음]",
-                        value=yoy0, key=f"fxyoy_{key}") if more else False
+                        key=f"fxyoy_{key}") if more else False
     if mode != cur:
         sets[FX_MODE_CONST] = repr(mode)
     if yoy != yoy0:
@@ -315,7 +325,9 @@ def _arg_widget(a, d: argdocs.ArgDoc, key: str) -> list[str]:
                                  (f"비우면: {a.default}" if a.default not in (None, "", [], False) else "")] if x)
     k = f"a_{key}_{a.name}"
     ph = d.placeholder or _example_of(a)
-    if a.action in ("store_true", "store_false"):
+    flag = a.action in ("store_true", "store_false")
+    formmem.slot(k, False if flag else "", d.title)
+    if flag:
         return [a.name] if st.toggle(label, key=k, help=h or None) else []
     multi = a.action == "append" or a.nargs in ("+", "*")
     if a.choices:
@@ -377,7 +389,7 @@ def breakdown_inputs(meta: scriptmeta.Meta, key: str) -> list[str]:
         if arg not in names:
             continue
         k = f"bd_{key}_{i}"
-        st.session_state.setdefault(k, i <= base)
+        formmem.slot(k, i <= base, label)
         if not on_prev:
             st.session_state[k] = False          # 윗 단계가 꺼지면 아래 단계도 같이 꺼진다
         c1, c2 = st.columns([1, 2])
@@ -387,8 +399,9 @@ def breakdown_inputs(meta: scriptmeta.Meta, key: str) -> list[str]:
         cap_default = int(_const(meta, cname, 0) or 0)
         with c2:
             if on:
+                formmem.slot(f"bdcap_{key}_{i}", cap_default, f"{label} 최대 행 수")
                 cap = st.number_input(f"{label} 최대 행 수  :gray[부모 1개당, 0 = 무제한]", min_value=0,
-                                      value=cap_default, step=5, key=f"bdcap_{key}_{i}")
+                                      step=5, key=f"bdcap_{key}_{i}")
                 if cap != cap_default:
                     out += [arg, str(int(cap))]
         if on:
@@ -405,7 +418,8 @@ def breakdown_inputs(meta: scriptmeta.Meta, key: str) -> list[str]:
         out += [BD_DEPTH_ARG, str(want)]
     parent_default = bool(_const(meta, "INCLUDE_PARENT_ROWS", True))
     if deepest and BD_PARENT_ARG in names and parent_default:      # 기본이 꺼짐이면 '기타 설정' 에서 바꾼다
-        keep = st.toggle("총계 행도 같이  :gray[끄면 쪼갠 행만 남깁니다. 속도는 같음]", value=parent_default,
+        formmem.slot(f"bdpar_{key}", True, "총계 행도 같이")
+        keep = st.toggle("총계 행도 같이  :gray[끄면 쪼갠 행만 남깁니다. 속도는 같음]",
                          key=f"bdpar_{key}")
         if not keep:
             out.append(BD_PARENT_ARG)
@@ -512,6 +526,7 @@ def global_us_input(meta: scriptmeta.Meta, key: str, sets: dict[str, str], paths
     targets = own or [us]
     who = ", ".join(targets)
     common = "공용 패널" if own else "[Global] 패널"
+    formmem.slot(f"a_{key}_{GLOBAL_US_ARG}", False, f"{who} 도 {common}까지 뽑기")
     on = st.toggle(f"{who} 도 {common}까지 뽑기  :gray[보통 꺼 둡니다]", key=f"a_{key}_{GLOBAL_US_ARG}",
                    help=f"끄면 {who} 행은 자기 패널만, 켜면 {common}도 같이 뽑습니다. 다른 site 행은 이 버튼과 상관없습니다.\n\n"
                         f"날짜로 정하는 버튼이 아닙니다. 프로젝트에 {who} 전용 패널이 없고 {common}만 있을 때 켭니다.")
@@ -537,9 +552,10 @@ def period_inputs(meta: scriptmeta.Meta, key: str, has_dtm: bool) -> list[str]:
     cur = str(_const(meta, PSPLIT_CONST, "") or "").lower()
     vals = [v for v, _ in PSPLIT_CHOICES]
     labels = dict(PSPLIT_CHOICES)
+    formmem.slot(f"ps_{key}", cur if cur in vals else "", "기간 쪼개기")
     pick = st.segmented_control(
         "기간 쪼개기  :gray[총기간을 조각으로 나눠 조각마다 뽑습니다]", vals, format_func=lambda v: labels[v],
-        default=cur if cur in vals else "", key=f"ps_{key}", selection_mode="single",
+        key=f"ps_{key}", selection_mode="single",
         help="전체 기간 = 시작일부터 종료일까지 한 번에. 월별 = 달력 월마다. 일별 = 하루마다 (날짜 수만큼 호출이 늘어 오래 걸립니다. "
              "미리 세기(estimate)로 먼저 확인하세요)")
     pick = cur if pick is None else pick
@@ -547,9 +563,10 @@ def period_inputs(meta: scriptmeta.Meta, key: str, has_dtm: bool) -> list[str]:
     if pick == "daily" and has_dtm:
         cur_m = str(_const(meta, DTM_CONST, "continuous") or "continuous")
         mlabels = dict(DTM_CHOICES)
+        formmem.slot(f"dtm_{key}", cur_m if cur_m in mlabels else "continuous", "시각 구간 해석")
         m = st.segmented_control(
             "시각 구간 해석  :gray[sites_input 에 시작, 종료 시각이 있을 때만 의미 있음]", [v for v, _ in DTM_CHOICES],
-            format_func=lambda v: mlabels[v], default=cur_m if cur_m in mlabels else "continuous",
+            format_func=lambda v: mlabels[v],
             key=f"dtm_{key}", selection_mode="single",
             help="연속 한 구간 = 시작일 시작시각 ~ 종료일 종료시각을 하루씩 자름. 매일 같은 시간대 = 날마다 그 시간대만")
         m = cur_m if m is None else m
@@ -568,7 +585,8 @@ def offset_inputs(meta: scriptmeta.Meta, key: str, arg: str, const: str, choices
     picked = []
     for (off, label), c in zip(choices, cols):
         with c:
-            if st.toggle(label, value=off in cur, key=f"off_{key}_{arg}_{off}",
+            formmem.slot(f"off_{key}_{arg}_{off}", off in cur, label)
+            if st.toggle(label, key=f"off_{key}_{arg}_{off}",
                          help=helps.get(off)):
                 picked.append(off)
     extra = [x for x in cur if x not in {o for o, _ in choices}]
@@ -588,7 +606,7 @@ def site_workers_input(meta: scriptmeta.Meta, key: str) -> list[str]:
     from core.ui import jm
     default = int(_const(meta, SITEW_CONST, 4) or 4)
     k, kw = f"sw_{key}", f"swwhy_{key}"
-    st.session_state.setdefault(k, 0)
+    formmem.slot(k, 0, "동시 site 수")
 
     def _measure():
         rec, why = pcinfo.recommend(default, jm())
@@ -720,6 +738,8 @@ def render(tool_id, header: bool = True):
 
     key = tool_id
     st.subheader("설정", divider="gray")
+    mem = formmem.begin(script.parent, key)      # 폴더마다 따로 (Campaign Main 은 cutoff 폴더마다)
+    mem_box = st.container()
     arg_names = {a.name for a in meta.args}
     owned = {c for a, c in ARG_OWNED_CONSTS.items() if a in arg_names}   # 아래 '입력' 스위치가 맡는 상수
     owned |= dup_consts(meta)[0]
@@ -755,11 +775,15 @@ def render(tool_id, header: bool = True):
                 st.markdown("\n".join(f"- {x}" for x in ex))
         args = arg_inputs(meta, tool, key, sets, in_paths)
         with st.expander("직접 입력 (고급)", expanded=False):
+            formmem.slot(f"x_{key}", "", "직접 입력")
             extra = st.text_input("명령줄에 그대로 붙일 인자", key=f"x_{key}",
                                   help="위 칸에 없는 인자를 스크립트 명령줄 형식 그대로 넣습니다. 보통은 비워 둡니다.")
         if extra.strip():
             import shlex
             args += shlex.split(extra, posix=False)
+
+    mem_now = mem.finish()
+    mem.bar(mem_box, mem_now)
 
     st.subheader("실행", divider="gray")
     if fx_stop:
@@ -771,7 +795,10 @@ def render(tool_id, header: bool = True):
                 "실제 값이 들어 있는 작업 폴더를 사이드바에서 고르세요.", icon=":material/lock:")
         return
     check = [str(meta.consts[n].src) for n in tool.project_consts if n in meta.consts and n not in sets]
+    jid0 = st.session_state.get(f"job_{key}")
     jid = run_panel(tool, script, sets, args, key, check_values=check, input_paths=in_paths)
+    if jid and jid != jid0:
+        mem.ran(mem_now)                        # 실행한 값은 '이전 값' 에 남긴다
     next_steps(jid)
 
 
