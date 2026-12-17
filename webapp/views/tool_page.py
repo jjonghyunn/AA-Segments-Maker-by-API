@@ -16,13 +16,14 @@ from pathlib import Path
 
 import streamlit as st
 
-from core import argdocs, formmem, projname, scriptmeta, settings, sites
+from core import argdocs, formmem, projname, scriptmeta, settings, sites, workspace
 from core.safety import US_SPLIT_LAST_OLD
 from core.fileedit import csv_editor, text_editor
+from core.lookupui import folder_row
 from core.mdview import guide_box
 from core.runpanel import next_steps, run_panel
 from core.tools import BY_ID, Tool
-from core.ui import chips, kind_chip, page_header
+from core.ui import chips, folder_button, kind_chip, page_header
 
 
 def us_rs_note(meta, root: Path):
@@ -104,20 +105,6 @@ def resolve_path_src(src: str, script: Path, consts: dict | None = None, _depth:
             break
         base = base / part
     return base
-
-
-def folder_button(col, path: Path | None, key: str):
-    """경로 옆 '폴더 열기'. 파일이면 그 파일이 있는 폴더, 없는 폴더면 있는 데까지 올라가 연다 (이 PC 탐색기)"""
-    if path is None:
-        return
-    target = path if path.suffix == "" else path.parent
-    near = target
-    while not near.exists() and near != near.parent:
-        near = near.parent
-    tip = str(target) + ("" if target.exists() else f"\n\n아직 없는 폴더라 있는 위치까지 엽니다: {near}")
-    if col.button("폴더 열기", key=key, icon=":material/folder_open:", help=tip, width="stretch"):
-        import os
-        os.startfile(near)  # noqa: S606
 
 
 # 몇 개 중 하나를 고르는 글자 상수 → 버튼. (값, 화면 이름) 순서, 짧은 설명
@@ -279,6 +266,31 @@ def fx_inputs(meta: scriptmeta.Meta, key: str) -> tuple[dict[str, str], list[str
     if yoy != yoy0:
         sets[FX_YOY_CONST] = repr(yoy)
     return sets, stop
+
+
+# 세그 lookup 저장 폴더. 프로젝트용 스크립트는 LOOKUP_DIR 을 import 해서 쓰므로 상수 목록에는 안 보인다
+LOOKUP_CONST, LOOKUP_CACHE_CONST = "LOOKUP_DIR", "PROJECT_INDEX_CACHE"
+LOOKUP_TOOLS = {"seg_lookup_cli", "seg_lookup_owner", "seg_lookup_pjt"}
+
+
+def lookup_dir_input(meta: scriptmeta.Meta, root: Path, key: str) -> dict[str, str]:
+    """저장할 폴더. 기본(lookup)이 아니면 {LOOKUP_DIR: 경로}"""
+    base = workspace.LOOKUP_DEFAULT
+    labels = [base] + [x for x in (workspace.lookup_label(root, d) for d in workspace.lookup_dirs(root)) if x != base]
+    k = f"lkdir_{key}"
+    formmem.slot(k, base, "저장할 폴더")
+    if st.session_state.get(k) not in labels:           # 기억한 폴더가 지워진 경우
+        st.session_state[k] = base
+    pick = folder_row(root, labels, k, key, "저장할 폴더  :gray[결과 CSV, DSL 이 생기는 곳 (segment_maker 안)]",
+                      fmt=lambda n: f"{n}  (기본)" if n == base else n)
+    if pick == base:
+        return {}
+    sm = root / workspace.LOOKUP_PARENT
+    sets = {LOOKUP_CONST: repr(str(sm / pick))}
+    c = meta.consts.get(LOOKUP_CACHE_CONST)
+    if c:                                               # 오래 걸려 만든 프로젝트 목록 cache 는 기본 폴더 것을 같이 쓴다
+        sets[LOOKUP_CACHE_CONST] = repr(str(resolve_path_src(c.src, meta.path, meta.consts)))
+    return sets
 
 
 def currency_args(root: Path, key: str) -> list[str]:
@@ -745,6 +757,9 @@ def render(tool_id, header: bool = True):
     arg_names = {a.name for a in meta.args}
     owned = {c for a, c in ARG_OWNED_CONSTS.items() if a in arg_names}   # 아래 '입력' 스위치가 맡는 상수
     owned |= dup_consts(meta)[0]
+    is_lookup = tool.id in LOOKUP_TOOLS
+    if is_lookup:
+        owned.add(LOOKUP_CONST)
     has_fx = FX_MODE_CONST in meta.consts
     if has_fx:
         owned |= set(FX_OWNED)
@@ -752,7 +767,8 @@ def render(tool_id, header: bool = True):
     for n in ph:
         if n not in main:
             main.append(n)
-    sets = const_inputs(meta, main, key)
+    sets = lookup_dir_input(meta, root, key) if is_lookup else {}
+    sets.update(const_inputs(meta, main, key))
     fx_stop = []
     if has_fx and sets.get("APPLY_CURRENCY", str(_const(meta, "APPLY_CURRENCY", True))) == "True":
         fx_sets, fx_stop = fx_inputs(meta, key)

@@ -92,6 +92,7 @@ GUIDE: list[G] = [
     # ── Segments ──
     G("seg_lookup", "Segments", "Segment Quick Lookup", "read", "세그 이름, owner, 정의를 화면에서 바로 볼 때.", [
         "세그 id 를 붙여 넣거나 이름 키워드를 넣고 조회합니다.", "결과에서 정의(DSL)를 보거나 CSV 로 받습니다.",
+        "조회 칸을 비우면 아래에 lookup 작업 폴더가 나옵니다. 새 폴더를 만들고, 탐색기로 열고, 안의 파일을 봅니다.",
         "'팀원에게 공유하기' 를 누르면 id 가 Segment Share 로 넘어갑니다."]),
     G("seg_input", "Segments", "Input CSV Maker", "local",
       "세그 명세(seg_make_ref CSV)를 세그 만들기용 입력 CSV 로 바꿀 때.", [
@@ -107,7 +108,8 @@ GUIDE: list[G] = [
         "미리보기 목록을 한 줄씩 확인한 뒤 반영합니다."], ["지운 세그는 되돌릴 수 없습니다."]),
     G("seg_lookup_cli", "Segments", "Lookup (CSV, DSL)", "read",
       "세그 정의를 파일로 받아 고치거나 보관할 때.", [
-          "위에서 찾는 방법을 고릅니다: id와 이름, owner, 프로젝트.", "실행하면 CSV 와 DSL 파일이 생깁니다.",
+          "위에서 찾는 방법을 고릅니다: id와 이름, owner, 프로젝트.",
+          "저장할 폴더를 고릅니다. 검수용처럼 따로 모으려면 '새 폴더' 로 만듭니다.", "실행하면 그 폴더에 CSV 와 DSL 파일이 생깁니다.",
           "CSV 의 structure 열을 고쳐 Create / Update 에 넣으면 세그가 고쳐집니다."]),
     G("seg_prewarm", "Segments", "Segment-ref Cache", "read",
       "세그를 만들기 전에, 다른 세그가 참조하는 세그의 정의를 미리 받아 둘 때.", [

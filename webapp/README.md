@@ -26,7 +26,7 @@ run_web.bat              # 더블클릭
 | Extract | Scheduled Extract | site / 권역별 추출 예약 (그 나라 종료일 다음 날 01:00 를 한국 시간으로 안내) |
 | Extract | Extract, Reshape | 맨 위 모드로 고름: 기본 (범용) / Campaign Main (main raw, others raw) / Contents. 고른 모드는 두 화면이 같이 씀 |
 | Extract | Currency CSV | 보통은 안 씀 (Reshape 가 알아서 받음). 환율표만 따로 받을 때 |
-| Segments | Segment Quick Lookup, Input CSV Maker, Create / Update, Delete, Lookup, Segment-ref Cache | Input CSV Maker, Lookup 은 화면 안에서 종류를 고름 |
+| Segments | Segment Quick Lookup, Input CSV Maker, Create / Update, Delete, Lookup, Segment-ref Cache | Input CSV Maker, Lookup 은 화면 안에서 종류를 고름. lookup 결과는 용도별 작업 폴더로 나눠 저장 |
 | Utils | AA Users, Find User ID, Column Filler | AA Users = 회사 도메인 계정 목록 (팀원 표시) |
 | Sharing | Segment Share | 세그 id 를 붙여 넣어 팀원에게 공유 |
 | Sharing | Project Share / Owner | 프로젝트 공유, owner 이관 (팀원만, 내 프로젝트만). 되돌리기 기록 |
@@ -173,6 +173,14 @@ python webapp/run_with.py panel_collapse/collapse_panel_tables.py --set PROJECT_
 - 같은 네트워크에 열려면 `.streamlit/config.toml` 의 `[server] address` 를 바꿔야 하며, 그 경우 누구나 AA 반영을 실행할 수 있으니 권장하지 않습니다.
 
 ## 버전 이력
+
+### v1.7 (2026-12-17)
+
+- lookup 작업 폴더를 웹에서 만들기: Segment Quick Lookup, Lookup (CSV, DSL) 화면의 '새 폴더'. 용도별로 여러 개 둘 수 있고, 이름 앞에 `lookup_` 이 붙음. 메모를 적으면 README.md 로 남음
+- Lookup (CSV, DSL) 화면에 '저장할 폴더' 고르기. 고른 폴더는 다음에 열어도 남음. '프로젝트에서' 찾기도 폴더를 고를 수 있음
+- 작업 폴더 한 단계 아래에 있는 lookup 폴더도 목록에 나옴
+- '폴더 열기' 버튼을 Segment Quick Lookup, Workspaces 에도 추가
+- 실행기(`run_with.py`)가 다른 스크립트에서 import 한 상수도 이번 실행에만 바꿀 수 있음
 
 ### v1.6 (2026-12-17)
 

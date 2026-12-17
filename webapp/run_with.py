@@ -13,6 +13,7 @@
   그래서 그 상수로 만드는 다음 줄 값(예: RAW 문자열 → 목록)도 새 값으로 다시 계산된다.
 - 값은 파이썬 리터럴로 읽는다 ("[1, 2]", "None", "True", "'문자'"). 리터럴이 아니면 문자열로 쓴다.
 - 원래 값이 Path(...) 였던 상수는 새 값도 Path 로 감싼다. 상대 경로는 스크립트 폴더 기준.
+- 다른 스크립트에서 import 한 상수도 바꿀 수 있다 (이름이 _DIR 등으로 끝나면 Path 로).
 - 스크립트에 없는 상수 이름을 주면 실행하지 않고 멈춘다 (오타 방지).
 - 작업 폴더는 스크립트 폴더로 바꾼다 (평소 그 폴더에서 실행하던 것과 같게).
 """
@@ -22,6 +23,9 @@ import ast
 import os
 import sys
 from pathlib import Path
+
+
+PATH_NAME_ENDS = ("_DIR", "_ROOT", "_FOLDER")
 
 
 def _parse_value(raw: str):
@@ -39,6 +43,7 @@ def build(script: Path, sets: list[tuple[str, str]]) -> ast.Module:
     src = script.read_text(encoding="utf-8-sig")
     tree = ast.parse(src, filename=str(script))
     where: dict[str, int] = {}
+    imported: set[str] = set()
     for i, node in enumerate(tree.body):
         name = None
         if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
@@ -47,15 +52,24 @@ def build(script: Path, sets: list[tuple[str, str]]) -> ast.Module:
             name = node.target.id
         if name and name not in where:        # 첫 정의 바로 뒤에 넣는다
             where[name] = i
+        if isinstance(node, ast.ImportFrom):  # 다른 스크립트에서 가져온 상수 (예: LOOKUP_DIR)
+            for al in node.names:
+                nm = al.asname or al.name
+                if nm.isupper() and nm not in where:
+                    where[nm] = i
+                    imported.add(nm)
     missing = [n for n, _ in sets if n not in where]
     if missing:
         raise SystemExit(f"[run_with] 스크립트에 없는 상수: {', '.join(missing)}  ({script.name})")
     inserts: dict[int, list[ast.stmt]] = {}
     for name, raw in sets:
         i = where[name]
-        orig_src = ast.get_source_segment(src, tree.body[i].value) or ""
         val = _parse_value(raw)
-        if _is_path_expr(orig_src) and isinstance(val, str):
+        if name in imported:                  # 원래 값의 글자를 볼 수 없어 이름으로 경로인지 정한다
+            as_path = name.endswith(PATH_NAME_ENDS)
+        else:
+            as_path = _is_path_expr(ast.get_source_segment(src, tree.body[i].value) or "")
+        if as_path and isinstance(val, str):
             p = Path(val)
             if not p.is_absolute():
                 p = (script.parent / p).resolve()

@@ -86,6 +86,9 @@ FAQ: list[tuple[list[str], str, str, str, str]] = [
      "project_share", "Project Share / Owner"),
     (["결과 파일 어디", "저장 위치", "csv 어디 있어", "폴더 열기"], "결과 파일 찾기",
      "**결과 파일** 화면에 최근 파일이 모입니다. 파일을 고르고 '폴더 열기' 를 누르면 탐색기로 열립니다.", "files", "결과 파일"),
+    (["lookup 폴더 만들기", "룩업 작업 폴더 추가", "새 폴더", "lookup 저장 위치"], "lookup 작업 폴더 나누기",
+     "**Segment Quick Lookup** 아래쪽이나 **Lookup (CSV, DSL)** 설정에서 '새 폴더' 를 누르면 용도별 폴더가 생깁니다. "
+     "Lookup 화면의 '저장할 폴더' 에서 고르면 결과가 그 폴더에 저장됩니다.", "seg_lookup_cli", "Lookup"),
     (["stack table 차이", "파일 두 개", "stack_data_extract table_data_extract"], "stack 파일과 table 파일의 차이",
      "stack_data_extract 는 세로로 긴 데이터로 Reshape 에 씁니다. table_data_extract 는 AA 표 모양 그대로라 눈으로 확인할 때 씁니다.",
      "extract", "Extract"),

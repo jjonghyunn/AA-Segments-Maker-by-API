@@ -20,7 +20,7 @@ from core import pcinfo, projname, registry, safety, scriptmeta, settings, sites
 from core.fileedit import csv_editor
 from core.jobs import tool_cmd
 from core.tools import BY_ID
-from core.ui import cmd_box, jm, page_header, show_cmd, track
+from core.ui import cmd_box, folder_button, jm, page_header, show_cmd, track
 
 EXTRACT = BY_ID["extract"]
 
@@ -282,12 +282,14 @@ def render():
     names = [w.name for w in wss]
     cur = st.session_state.get("ws_pick")
     idx = names.index(cur) if cur in names else 0
-    pick = st.selectbox("Workspace", names, index=idx, format_func=lambda n: _ws_label(wss[names.index(n)], root),
+    c_ws, c_open = st.columns([5, 1], vertical_alignment="bottom")
+    pick = c_ws.selectbox("Workspace", names, index=idx, format_func=lambda n: _ws_label(wss[names.index(n)], root),
                         help="data_extract_ws 아래 폴더는 data_extract 의 최신 추출, 정제 스크립트로 실행합니다. "
                              "예전에 만든 data_extract* 폴더는 그 폴더에 들어 있는 스크립트로 실행합니다. "
                              "그 스크립트가 중앙보다 예전 버전이면 '스크립트 예전 버전' 이 붙습니다.")
     st.session_state["ws_pick"] = pick
     w = wss[names.index(pick)]
+    folder_button(c_open, w.path, f"wsopen_{w.name}")
     lag = _version_lag(w, root)
     if lag:
         st.warning(lag + ". 이 폴더는 그 폴더 스크립트로 실행해서, 중앙에서 고친 내용이 빠집니다. "
@@ -313,6 +315,7 @@ def render():
         registry_tab(w, wss)
     with t3:
         out = w.output if w.output.exists() else w.path
+        folder_button(st.columns([1, 5])[0], out, f"wsout_{w.name}")
         files = sorted(out.rglob("*.csv"), key=lambda p: p.stat().st_mtime, reverse=True)[:200]
         st.dataframe(pd.DataFrame([{"파일": str(p.relative_to(w.path)), "크기 KB": round(p.stat().st_size / 1024, 1),
                                     "수정": pd.Timestamp(p.stat().st_mtime, unit="s", tz="UTC").tz_convert("Asia/Seoul")

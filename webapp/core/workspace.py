@@ -196,10 +196,50 @@ def sites_diff(a: list[dict], b: list[dict]) -> list[dict]:
 
 
 # ─── 세그 lookup 결과 폴더 ───
+LOOKUP_PARENT = "segment_maker"
+LOOKUP_DEFAULT = "lookup"                 # 스크립트 기본 LOOKUP_DIR
+LOOKUP_SKIP = {"old", "__pycache__"}
+
+
+def _is_lookup(d: Path) -> bool:
+    return d.is_dir() and d.name.lower().startswith("lookup")
+
 
 def lookup_dirs(root: Path) -> list[Path]:
-    sm = root / "segment_maker"
+    """segment_maker 아래 lookup* 폴더와, 작업 폴더 한 단계 아래의 lookup* 폴더. 최근 것부터"""
+    sm = root / LOOKUP_PARENT
     if not sm.exists():
         return []
-    return sorted([d for d in sm.iterdir() if d.is_dir() and d.name.lower().startswith("lookup")],
-                  key=lambda d: d.stat().st_mtime, reverse=True)
+    out = []
+    for d in sm.iterdir():
+        if _is_lookup(d):
+            out.append(d)
+        elif d.is_dir() and d.name.lower() not in LOOKUP_SKIP and not d.name.startswith((".", "_")):
+            out += [x for x in d.iterdir() if _is_lookup(x)]
+    return sorted(out, key=lambda d: d.stat().st_mtime, reverse=True)
+
+
+def lookup_label(root: Path, d: Path) -> str:
+    return d.relative_to(root / LOOKUP_PARENT).as_posix()
+
+
+def lookup_folder_name(name: str) -> str:
+    """입력한 이름 → 폴더 이름. lookup 으로 시작하지 않으면 앞에 lookup_ 을 붙인다 (그래야 목록에 나온다)"""
+    n = safe_name(name).strip(" .")
+    if not n:
+        return ""
+    return n if n.lower().startswith("lookup") else f"lookup_{n}"
+
+
+def create_lookup_dir(root: Path, name: str, note: str = "") -> Path:
+    n = lookup_folder_name(name)
+    if not n:
+        raise ValueError("폴더 이름을 넣어 주세요.")
+    d = root / LOOKUP_PARENT / n
+    if d.exists():
+        raise FileExistsError(f"이미 있는 폴더입니다: {n}")
+    d.mkdir()
+    if note.strip():
+        (d / "README.md").write_text(f"# {n}  \n<sub>{datetime.now():%Y-%m-%d}</sub>  \n\n{note.strip()}\n",
+                                     encoding="utf-8")
+    return d

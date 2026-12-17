@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import time
+from pathlib import Path
 
 import streamlit as st
 
@@ -121,6 +122,20 @@ def track(jid: str | None, height: int = 320, key: str = ""):
             st.caption(meta["note"])
     _box()
     return m
+
+
+def folder_button(col, path: Path | None, key: str):
+    """경로 옆 '폴더 열기'. 파일이면 그 파일이 있는 폴더, 없는 폴더면 있는 데까지 올라가 연다 (이 PC 탐색기)"""
+    if path is None:
+        return
+    target = path if path.is_dir() or path.suffix == "" else path.parent
+    near = target
+    while not near.exists() and near != near.parent:
+        near = near.parent
+    tip = str(target) + ("" if target.exists() else f"\n\n아직 없는 폴더라 있는 위치까지 엽니다: {near}")
+    if col.button("폴더 열기", key=key, icon=":material/folder_open:", help=tip, width="stretch"):
+        import os
+        os.startfile(near)  # noqa: S606
 
 
 def running_banner():
