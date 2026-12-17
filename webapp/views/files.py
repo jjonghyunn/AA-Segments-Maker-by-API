@@ -11,6 +11,7 @@ import pandas as pd
 import streamlit as st
 
 from core import settings
+from core.dslview import show_dsl
 from core.mdview import md_file
 from core.ui import page_header
 
@@ -65,5 +66,7 @@ def render():
             st.error(f"미리보기 실패: {e}")
     elif p.suffix.lower() == ".md":
         md_file(p, "files")
-    elif p.suffix.lower() in (".txt", ".dsl", ".log", ".json"):
+    elif p.suffix.lower() == ".dsl":
+        show_dsl(p.read_text(encoding="utf-8", errors="replace"), "files")
+    elif p.suffix.lower() in (".txt", ".log", ".json"):
         st.code(p.read_text(encoding="utf-8", errors="replace")[:20000], language="text")

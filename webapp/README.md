@@ -26,7 +26,7 @@ run_web.bat              # 더블클릭
 | Extract | Scheduled Extract | site / 권역별 추출 예약 (그 나라 종료일 다음 날 01:00 를 한국 시간으로 안내) |
 | Extract | Extract, Reshape | 맨 위 모드로 고름: 기본 (범용) / Campaign Main (main raw, others raw) / Contents. 고른 모드는 두 화면이 같이 씀 |
 | Extract | Currency CSV | 보통은 안 씀 (Reshape 가 알아서 받음). 환율표만 따로 받을 때 |
-| Segments | Segment Quick Lookup, Input CSV Maker, Create / Update, Delete, Lookup, Segment-ref Cache | Input CSV Maker, Lookup 은 화면 안에서 종류를 고름. lookup 결과는 용도별 작업 폴더로 나눠 저장 |
+| Segments | Segment Lookup, Input CSV Maker, Create / Update, Delete, Segment-ref Cache | Segment Lookup 은 바로 보기와 파일 저장(조건, owner, 프로젝트)을 화면 안에서 고름. Input CSV Maker 도 종류를 고름. lookup 결과는 용도별 작업 폴더로 나눠 저장 |
 | Utils | AA Users, Find User ID, Column Filler | AA Users = 회사 도메인 계정 목록 (팀원 표시) |
 | Sharing | Segment Share | 세그 id 를 붙여 넣어 팀원에게 공유 |
 | Sharing | Project Share / Owner | 프로젝트 공유, owner 이관 (팀원만, 내 프로젝트만). 되돌리기 기록 |
@@ -39,90 +39,32 @@ run_web.bat              # 더블클릭
 
 **Extract** - 프로젝트, 기간, 연도, breakdown 단계를 골라 site 별로 추출
 
-![Extract](docs/screenshots/02_extract.png)
+![Extract](docs/screenshots/extract.png)
 
-나머지 화면 (누르면 펼쳐짐)
+나머지 화면 (누르면 펼쳐짐). 캡처는 모두 예시 값입니다.
 
-※ 캡처는 예시 값으로 채운 화면입니다.
-
-<details>
-<summary><b>Home</b></summary>
-
-![Home](docs/screenshots/01_home.png)
-
-작업 흐름별 바로가기, 최근 작업, 도구 목록.
-
-</details>
-<details>
-<summary><b>Reshape</b></summary>
-
-![Reshape](docs/screenshots/03_reshape.png)
-
-추출 결과를 site 를 합친 표로. breakdown 행 고르기, 뺄 열, 환율 기준 날짜 ('더 많은 옵션 보기' 를 켠 모습).
-
-</details>
 <details>
 <summary><b>Workspaces</b></summary>
 
-![Workspaces](docs/screenshots/04_workspaces.png)
+![Workspaces](docs/screenshots/workspaces.png)
 
 프로젝트, 차수별 추출 폴더. 뽑을 site, 권역, 보류를 고르고 추출 뒤 정제까지 이어서 실행.
 
 </details>
 <details>
-<summary><b>Scheduled Extract</b></summary>
+<summary><b>Reshape</b></summary>
 
-![Scheduled Extract](docs/screenshots/05_scheduled_extract.png)
+![Reshape](docs/screenshots/reshape.png)
 
-site, 권역별 추출 예약. 그 나라 종료일 다음 날 01:00 를 한국 시간으로 바꿔 권장.
-
-</details>
-<details>
-<summary><b>Segment Quick Lookup</b></summary>
-
-![Segment Quick Lookup](docs/screenshots/06_segment_quick_lookup.png)
-
-세그 id 나 이름 키워드로 바로 조회.
+추출 결과를 site 를 합친 표로. breakdown 행 고르기, 뺄 열, 환율 기준 날짜.
 
 </details>
 <details>
-<summary><b>Input CSV Maker</b></summary>
+<summary><b>Segment Lookup</b></summary>
 
-![Input CSV Maker](docs/screenshots/07_input_csv_maker.png)
+![Segment Lookup](docs/screenshots/segment_lookup.png)
 
-세그 명세 CSV 를 생성용 입력 CSV 로. 종류(Global, US, Ref Batch)는 화면 위에서 고름.
-
-</details>
-<details>
-<summary><b>Segment Share</b></summary>
-
-![Segment Share](docs/screenshots/08_segment_share.png)
-
-세그 id 를 붙여 넣어 아직 공유 안 된 팀원에게만 공유.
-
-</details>
-<details>
-<summary><b>Project Share / Owner</b></summary>
-
-![Project Share / Owner](docs/screenshots/09_project_share_owner.png)
-
-프로젝트 공유, owner 이관, 되돌리기 기록.
-
-</details>
-<details>
-<summary><b>Date Ranges</b></summary>
-
-![Date Ranges](docs/screenshots/10_date_ranges.png)
-
-Date Range 조회, 만들기, 고치기를 한 화면에서.
-
-</details>
-<details>
-<summary><b>Panels</b></summary>
-
-![Panels](docs/screenshots/11_panels.png)
-
-패널 복제 + 세그 교체, 기간 바꾸기, 표 접기.
+결과 파일을 화면에서 바로 보기. DSL 은 괄호 색, 단계별 / 컨테이너 이름별 접기.
 
 </details>
 
@@ -173,6 +115,15 @@ python webapp/run_with.py panel_collapse/collapse_panel_tables.py --set PROJECT_
 - 같은 네트워크에 열려면 `.streamlit/config.toml` 의 `[server] address` 를 바꿔야 하며, 그 경우 누구나 AA 반영을 실행할 수 있으니 권장하지 않습니다.
 
 ## 버전 이력
+
+### v1.8 (2026-12-17)
+
+- Segment Quick Lookup 과 Lookup (CSV, DSL) 을 Segment Lookup 한 화면으로 합침. '바로 보기' 에서 조회한 뒤 '이 폴더에 저장' 으로 CSV, DSL 을 남김. 날짜와 AA R/S 조건, owner, 프로젝트로 찾기는 같은 화면 위쪽에서 고름
+- DSL 을 색으로 구분: 괄호 짝마다 같은 색, AND / OR / THEN 같은 예약어, 조건, 따옴표 값, 컨테이너 이름. 짝이 없는 닫는 괄호는 빨간색. 괄호 줄을 누르면 그 묶음만 접고 펴며, 모두 접기, 모두 펼치기와 단계별 펼치기(세그 깊이만큼 숫자가 나옴)도 됨. 컨테이너 이름을 골라 그것만 펼치거나 그것만 접을 수 있음
+- 세그가 여러 개인 DSL 파일은 세그를 골라 1개씩 봄 (긴 파일도 뒤쪽 세그까지 볼 수 있음). '원문 보기' 를 켜면 복사하기 쉬운 글자 그대로
+- 저장한 조회 결과를 같은 화면 아래에 표시. 새로고침해도 남고, 0건이면 0건이라고 안내
+- 실행이 끝나면 새로고침하지 않아도 결과 표와 반영 버튼이 바로 나옴 (모든 도구 화면)
+- 조회, 로컬 도구 화면은 새로고침해도 마지막 실행 로그가 다시 나옴
 
 ### v1.7 (2026-12-17)
 

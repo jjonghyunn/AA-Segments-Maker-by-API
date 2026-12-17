@@ -22,8 +22,8 @@ from core import nav, settings  # noqa: E402
 from core.paths import APP_VERSION, COPYRIGHT  # noqa: E402
 from core.tools import MENUS, TOOLS  # noqa: E402
 from core.ui import copyright_footer, running_banner, style  # noqa: E402
-from views import (chatbot, dashboard, files, guide, health, jobs_view, project_share, schedule, seg_lookup, users,  # noqa: E402
-                   seg_share, tool_page, workspaces)
+from views import (chatbot, dashboard, files, guide, health, jobs_view, project_share, schedule, seg_share, users,  # noqa: E402
+                   tool_page, workspaces)
 
 st.set_page_config(page_title="AA Segment Maker", page_icon=":material/segment:", layout="wide")
 style()
@@ -61,7 +61,6 @@ pages = {
                 P(schedule.render, "Scheduled Extract", "schedule", ":material/schedule:")],
     "Sharing": [P(seg_share.render, "Segment Share", "seg_share", ":material/share:"),
                 P(project_share.render, "Project Share / Owner", "project_share", ":material/admin_panel_settings:")],
-    "Segments": [P(seg_lookup.render, "Segment Quick Lookup", "seg_lookup", ":material/search:")],
     "Utils": [P(users.render, "AA Users", "users", ":material/group:")],
 }
 for m in MENUS:

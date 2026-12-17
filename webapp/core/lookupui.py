@@ -1,14 +1,22 @@
 # lookupui.py
 # 2026-12-17  Jonghyun Park w/ Claude
-"""세그 lookup 작업 폴더 고르기 + 새로 만들기 + 탐색기로 열기 (Quick Lookup, Lookup 화면 공통)."""
+"""세그 lookup 작업 폴더 고르기 + 새로 만들기 + 탐색기로 열기 (Segment Lookup 화면의 네 종류 공통)."""
 from __future__ import annotations
 
+from datetime import datetime
 from pathlib import Path
 
+import pandas as pd
 import streamlit as st
 
 from . import workspace
+from .dslview import show_dsl
+from .mdview import md_file
 from .ui import folder_button
+
+LOOKUP_EXTS = (".csv", ".dsl", ".txt", ".md")
+PREVIEW_ROWS = 500
+PREVIEW_CHARS = 30000
 
 
 def _create(root: Path, pick_key: str, key: str) -> None:
@@ -39,3 +47,49 @@ def folder_row(root: Path, labels: list[str], pick_key: str, key: str, title: st
     if msg:
         (st.success if msg[0] else st.error)(msg[1])
     return pick
+
+
+def result_files(d: Path) -> list[Path]:
+    """폴더 안에서 화면으로 볼 수 있는 파일. 최근 것부터"""
+    if not d.exists():
+        return []
+    return sorted([p for p in d.rglob("*") if p.is_file() and p.suffix.lower() in LOOKUP_EXTS],
+                  key=lambda p: p.stat().st_mtime, reverse=True)
+
+
+def show_files(d: Path, files: list[Path], key: str) -> None:
+    """파일 표. 고른 파일(안 고르면 가장 최근 결과 CSV)의 내용을 아래에 보여 준다"""
+    if not files:
+        st.caption("이 폴더에는 볼 수 있는 파일(csv, dsl, txt, md)이 없습니다.")
+        return
+    df = pd.DataFrame([{"파일": str(p.relative_to(d)), "크기 KB": round(p.stat().st_size / 1024, 1),
+                        "수정": datetime.fromtimestamp(p.stat().st_mtime).strftime("%Y-%m-%d %H:%M")} for p in files])
+    sel = st.dataframe(df, hide_index=True, width="stretch", on_select="rerun",
+                       selection_mode="single-row",
+                       key=f"files_{key}_{len(files)}_{int(files[0].stat().st_mtime)}")   # 새 파일이 생기면 그것부터 보이게
+    rows = [r for r in sel.selection.rows if r < len(files)]
+    p = files[rows[0]] if rows else next((x for x in files if x.suffix.lower() == ".csv"), None)
+    if p is None:
+        st.caption("파일을 고르면 내용을 보여 줍니다.")
+        return
+    a, b = st.columns([5, 1], vertical_alignment="center")
+    a.markdown(f"**{p.name}**" + ("" if rows else "  :gray[가장 최근 결과. 다른 파일은 위 표에서 고르세요]"))
+    b.download_button("받기", p.read_bytes(), p.name, icon=":material/download:", key=f"dl_{key}", width="stretch")
+    ext = p.suffix.lower()
+    if ext == ".csv":
+        try:
+            t = pd.read_csv(p, dtype=str, nrows=PREVIEW_ROWS, encoding="utf-8-sig")
+        except Exception as e:  # noqa: BLE001
+            st.error(f"미리보기 실패: {e}")
+            return
+        if t.empty:
+            st.info("결과가 0건입니다 (열 이름만 있는 파일). 조건에 맞는 세그가 없었습니다.", icon=":material/search_off:")
+        else:
+            st.caption(f"{len(t)}건" + (" (앞부분만)" if len(t) == PREVIEW_ROWS else ""))
+            st.dataframe(t, hide_index=True, width="stretch")
+    elif ext == ".md":
+        md_file(p, f"lk_{key}")
+    elif ext == ".dsl":
+        show_dsl(p.read_text(encoding="utf-8", errors="replace"), f"lk_{key}")
+    else:
+        st.code(p.read_text(encoding="utf-8", errors="replace")[:PREVIEW_CHARS], language="text")

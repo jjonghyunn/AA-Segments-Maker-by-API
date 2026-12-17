@@ -24,7 +24,7 @@ USER_LABEL = "local"
 def run_panel(tool: Tool, script: Path, sets: dict[str, str], args: list[str], key: str,
               check_values: list[str] | None = None, extra_meta: dict | None = None,
               before_apply=None, watch_dirs: list[Path] | None = None, label: str = "",
-              input_paths: list[Path] | None = None) -> str | None:
+              input_paths: list[Path] | None = None, run_label: str = "실행") -> str | None:
     """실행 버튼을 그리고 제출한 작업 id 를 돌려준다 (없으면 None).
     before_apply: 반영 직전에 부를 함수 → dict (작업 기록에 붙임, 예: 되돌리기 정보). 예외를 내면 반영하지 않음."""
     s = settings.load()
@@ -45,11 +45,15 @@ def run_panel(tool: Tool, script: Path, sets: dict[str, str], args: list[str], k
     watch = watch_dirs or [cwd]
     if tool.kind != "write":
         cmd_box(base_cmd, str(cwd))
-        if st.button("실행", key=f"run_{key}", type="primary", icon=":material/play_arrow:", disabled=bool(problems)):
+        if st.button(run_label, key=f"run_{key}", type="primary", icon=":material/play_arrow:", disabled=bool(problems)):
             st.session_state[sk] = jm().submit(label, base_cmd, cwd, lane="read", user=USER_LABEL, tool=tool.id,
                                                mode="run", watch_dirs=watch, extra=extra_meta)
-        track(st.session_state.get(sk), key=key)
-        return st.session_state.get(sk)
+        jid = st.session_state.get(sk)
+        if jid and jid == st.session_state.get(f"{sk}_old"):
+            m = jm().get(jid) or {}
+            st.caption(f"마지막 실행: {m.get('started') or m.get('created') or ''}")
+        track(jid, key=key)
+        return jid
 
     flag = tool.apply_flag or "--apply"
     preview_cmd = [c for c in base_cmd if c != flag]
@@ -85,6 +89,18 @@ def run_panel(tool: Tool, script: Path, sets: dict[str, str], args: list[str], k
         st.caption(f"미리보기 성공: {prev['ended']} (같은 입력)")
     track(st.session_state.get(sk), key=key)
     return st.session_state.get(sk)
+
+
+def restore_last(tool: Tool, cwd: Path, key: str) -> None:
+    """새로고침하면 비는 '방금 실행' 자리에, 이 폴더에서 마지막으로 돌린 작업을 다시 건다 (조회, 로컬 도구만)"""
+    sk = f"job_{key}"
+    if tool.kind == "write" or st.session_state.get(sk):
+        return
+    for m in jm().list_jobs():
+        if m.get("tool") == tool.id and m.get("cwd") == str(cwd):
+            st.session_state[sk] = m["id"]
+            st.session_state[f"{sk}_old"] = m["id"]
+            return
 
 
 def next_steps(jid: str | None):

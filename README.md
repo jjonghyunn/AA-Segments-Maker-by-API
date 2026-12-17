@@ -127,96 +127,9 @@ Workspace 리포트 데이터를 API로 추출 → CSV 출력. dimension 칼럼 
 
 도구별 화면, 미리보기 후 반영, Workspace(추출 폴더) 관리, site / 권역별 추출 예약, 세그 / 프로젝트 공유. 자세한 내용은 [`webapp/README.md`](webapp/README.md).
 
-#### 화면 미리보기
+![webapp Extract 화면](webapp/docs/screenshots/extract.png)
 
-**Extract** - 프로젝트, 기간, 연도, breakdown 단계를 골라 site 별로 추출
-
-![Extract](webapp/docs/screenshots/02_extract.png)
-
-나머지 화면 (누르면 펼쳐짐)
-
-※ 캡처는 예시 값으로 채운 화면입니다.
-
-<details>
-<summary><b>Home</b></summary>
-
-![Home](webapp/docs/screenshots/01_home.png)
-
-작업 흐름별 바로가기, 최근 작업, 도구 목록.
-
-</details>
-<details>
-<summary><b>Reshape</b></summary>
-
-![Reshape](webapp/docs/screenshots/03_reshape.png)
-
-추출 결과를 site 를 합친 표로. breakdown 행 고르기, 뺄 열, 환율 기준 날짜 ('더 많은 옵션 보기' 를 켠 모습).
-
-</details>
-<details>
-<summary><b>Workspaces</b></summary>
-
-![Workspaces](webapp/docs/screenshots/04_workspaces.png)
-
-프로젝트, 차수별 추출 폴더. 뽑을 site, 권역, 보류를 고르고 추출 뒤 정제까지 이어서 실행.
-
-</details>
-<details>
-<summary><b>Scheduled Extract</b></summary>
-
-![Scheduled Extract](webapp/docs/screenshots/05_scheduled_extract.png)
-
-site, 권역별 추출 예약. 그 나라 종료일 다음 날 01:00 를 한국 시간으로 바꿔 권장.
-
-</details>
-<details>
-<summary><b>Segment Quick Lookup</b></summary>
-
-![Segment Quick Lookup](webapp/docs/screenshots/06_segment_quick_lookup.png)
-
-세그 id 나 이름 키워드로 바로 조회.
-
-</details>
-<details>
-<summary><b>Input CSV Maker</b></summary>
-
-![Input CSV Maker](webapp/docs/screenshots/07_input_csv_maker.png)
-
-세그 명세 CSV 를 생성용 입력 CSV 로. 종류(Global, US, Ref Batch)는 화면 위에서 고름.
-
-</details>
-<details>
-<summary><b>Segment Share</b></summary>
-
-![Segment Share](webapp/docs/screenshots/08_segment_share.png)
-
-세그 id 를 붙여 넣어 아직 공유 안 된 팀원에게만 공유.
-
-</details>
-<details>
-<summary><b>Project Share / Owner</b></summary>
-
-![Project Share / Owner](webapp/docs/screenshots/09_project_share_owner.png)
-
-프로젝트 공유, owner 이관, 되돌리기 기록.
-
-</details>
-<details>
-<summary><b>Date Ranges</b></summary>
-
-![Date Ranges](webapp/docs/screenshots/10_date_ranges.png)
-
-Date Range 조회, 만들기, 고치기를 한 화면에서.
-
-</details>
-<details>
-<summary><b>Panels</b></summary>
-
-![Panels](webapp/docs/screenshots/11_panels.png)
-
-패널 복제 + 세그 교체, 기간 바꾸기, 표 접기.
-
-</details>
+다른 화면 캡처는 [`webapp/README.md`](webapp/README.md#화면-미리보기) 에 있다.
 
 ### 기타 도구
 

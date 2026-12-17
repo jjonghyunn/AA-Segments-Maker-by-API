@@ -73,7 +73,7 @@ FAQ: list[tuple[list[str], str, str, str, str]] = [
      "**Segment Share** 에 세그 id 를 붙여 넣고 팀원을 고른 뒤 미리보기, 반영 순서로 합니다. 이미 공유된 사람은 건너뜁니다.",
      "seg_share", "Segment Share"),
     (["세그 수정", "세그먼트 고치기", "정의 바꾸기", "세그 업데이트"], "세그 고치기",
-     "1. **Lookup (CSV, DSL)** 로 지금 정의를 CSV 로 받습니다.\n2. structure 열을 고칩니다.\n"
+     "1. **Segment Lookup** 으로 지금 정의를 CSV 로 받습니다.\n2. structure 열을 고칩니다.\n"
      "3. **Create / Update** 에서 update 를 켜고 미리보기 후 반영합니다. owner 는 그대로입니다.", "seg_create", "Create / Update"),
     (["세그 만들기", "세그먼트 생성", "새 세그"], "세그 만들기",
      "1. **Input CSV Maker** 로 명세 CSV 를 입력 CSV 로 바꿉니다.\n2. **Create / Update** 에서 미리보기 후 반영합니다.\n"
@@ -87,8 +87,8 @@ FAQ: list[tuple[list[str], str, str, str, str]] = [
     (["결과 파일 어디", "저장 위치", "csv 어디 있어", "폴더 열기"], "결과 파일 찾기",
      "**결과 파일** 화면에 최근 파일이 모입니다. 파일을 고르고 '폴더 열기' 를 누르면 탐색기로 열립니다.", "files", "결과 파일"),
     (["lookup 폴더 만들기", "룩업 작업 폴더 추가", "새 폴더", "lookup 저장 위치"], "lookup 작업 폴더 나누기",
-     "**Segment Quick Lookup** 아래쪽이나 **Lookup (CSV, DSL)** 설정에서 '새 폴더' 를 누르면 용도별 폴더가 생깁니다. "
-     "Lookup 화면의 '저장할 폴더' 에서 고르면 결과가 그 폴더에 저장됩니다.", "seg_lookup_cli", "Lookup"),
+     "**Segment Lookup** 화면에서 '새 폴더' 를 누르면 용도별 폴더가 생깁니다. "
+     "폴더를 고르고 저장하면 결과가 그 폴더에 생깁니다.", "seg_lookup_cli", "Segment Lookup"),
     (["stack table 차이", "파일 두 개", "stack_data_extract table_data_extract"], "stack 파일과 table 파일의 차이",
      "stack_data_extract 는 세로로 긴 데이터로 Reshape 에 씁니다. table_data_extract 는 AA 표 모양 그대로라 눈으로 확인할 때 씁니다.",
      "extract", "Extract"),
@@ -148,7 +148,7 @@ def _docs() -> list[Doc]:
             body += "\n\n**주의**\n\n" + "\n".join(f"- {n}" for n in g.notes)
         out.append(Doc(g.title, body, g.id, g.title, [g.when], 0.95))
     # 입력 칸 설명
-    places = [("lookup", d, "seg_lookup_cli", "Lookup (CSV, DSL)") for d in argdocs.ARG_DOCS.values()]
+    places = [("lookup", d, "seg_lookup_cli", "Segment Lookup") for d in argdocs.ARG_DOCS.values()]
     places += [("extract", d, "extract", "Extract") for d in argdocs.TOOL_ARG_DOCS.get("extract", {}).values()]
     for _, d, p, pt in places:
         out.append(Doc(f"입력 칸: {d.title}", d.long or d.short, p, pt, [d.short], 0.8))

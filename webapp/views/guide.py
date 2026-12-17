@@ -36,7 +36,7 @@ PICK = [
     ("한 번만 뽑아 보고 싶다, 작년이나 월별, breakdown 을 켜고 싶다", "extract", "Extract"),
     ("1차, 2차처럼 같은 추출을 차수마다 반복한다", "workspaces", "Workspaces"),
     ("밤이나 쉬는 날에 추출을 돌리고 싶다", "schedule", "Scheduled Extract"),
-    ("세그 이름이나 정의를 잠깐 확인하고 싶다", "seg_lookup", "Segment Quick Lookup"),
+    ("세그 이름이나 정의를 잠깐 확인하고 싶다", "seg_lookup", "Segment Lookup"),
     ("세그를 새로 만들거나 고치고 싶다", "seg_create", "Create / Update"),
     ("세그를 팀원에게 공유하고 싶다", "seg_share", "Segment Share"),
     ("지난 프로젝트 패널을 새 프로젝트로 옮기고 싶다", "panel_contents", "Panels"),
@@ -90,10 +90,14 @@ GUIDE: list[G] = [
       "환율표만 따로 필요할 때. 보통은 Reshape 가 알아서 받으므로 쓸 일이 없습니다.", [
           "추출 폴더를 고르고 실행하면 그 폴더에 currency.csv 가 생깁니다."]),
     # ── Segments ──
-    G("seg_lookup", "Segments", "Segment Quick Lookup", "read", "세그 이름, owner, 정의를 화면에서 바로 볼 때.", [
-        "세그 id 를 붙여 넣거나 이름 키워드를 넣고 조회합니다.", "결과에서 정의(DSL)를 보거나 CSV 로 받습니다.",
-        "조회 칸을 비우면 아래에 lookup 작업 폴더가 나옵니다. 새 폴더를 만들고, 탐색기로 열고, 안의 파일을 봅니다.",
-        "'팀원에게 공유하기' 를 누르면 id 가 Segment Share 로 넘어갑니다."]),
+    G("seg_lookup_cli", "Segments", "Segment Lookup", "read",
+      "세그 이름, owner, 정의를 화면에서 바로 보거나, 파일로 받아 고치고 보관할 때.", [
+          "맨 위에서 종류를 고릅니다. 잠깐 볼 때는 '바로 보기', 날짜나 owner, 프로젝트로 찾을 때는 나머지를 씁니다.",
+          "바로 보기: 세그 id 나 이름 키워드를 넣으면 결과와 정의(DSL)가 나옵니다. 남기려면 아래 '이 폴더에 저장' 을 누릅니다.",
+          "정의(DSL)가 길면 괄호 줄을 눌러 접거나, 컨테이너 이름을 골라 '이것만 펼치기' 로 그 조건만 봅니다.",
+          "작업 폴더는 용도별로 나눌 수 있습니다. '새 폴더' 로 만들고 '폴더 열기' 로 탐색기에서 봅니다.",
+          "저장한 CSV 의 structure 열을 고쳐 Create / Update 에 넣으면 세그가 고쳐집니다.",
+          "'팀원에게 공유하기' 를 누르면 id 가 Segment Share 로 넘어갑니다."]),
     G("seg_input", "Segments", "Input CSV Maker", "local",
       "세그 명세(seg_make_ref CSV)를 세그 만들기용 입력 CSV 로 바꿀 때.", [
           "위에서 종류(기본, US 등)를 고릅니다.", "명세 CSV 경로와 캠페인 이름 바꾸기 값을 확인합니다.",
@@ -106,11 +110,6 @@ GUIDE: list[G] = [
     G("seg_delete", "Segments", "Delete", "write", "잘못 만든 세그를 지울 때.", [
         "세그를 만들 때 나온 result CSV 를 고릅니다.", "SAFE_NAME_PREFIX 를 넣습니다. 이름이 이 글자로 시작하는 세그만 지웁니다.",
         "미리보기 목록을 한 줄씩 확인한 뒤 반영합니다."], ["지운 세그는 되돌릴 수 없습니다."]),
-    G("seg_lookup_cli", "Segments", "Lookup (CSV, DSL)", "read",
-      "세그 정의를 파일로 받아 고치거나 보관할 때.", [
-          "위에서 찾는 방법을 고릅니다: id와 이름, owner, 프로젝트.",
-          "저장할 폴더를 고릅니다. 검수용처럼 따로 모으려면 '새 폴더' 로 만듭니다.", "실행하면 그 폴더에 CSV 와 DSL 파일이 생깁니다.",
-          "CSV 의 structure 열을 고쳐 Create / Update 에 넣으면 세그가 고쳐집니다."]),
     G("seg_prewarm", "Segments", "Segment-ref Cache", "read",
       "세그를 만들기 전에, 다른 세그가 참조하는 세그의 정의를 미리 받아 둘 때.", [
           "그룹(cache)을 고르고 실행합니다."],

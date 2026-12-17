@@ -18,10 +18,10 @@ FLOWS = [
         ("seg_input", "1. Input CSV Maker", "seg_make_ref CSV → input CSV (US, CC 하위 breakdown, Ref Batch 는 화면 안에서 고름)"),
         ("seg_create", "2. Create / Update", "input CSV 로 미리보기 → AA 반영"),
         ("seg_share", "3. Segment Share", "결과 세그 id 를 팀원에게 공유"),
-        ("seg_lookup", "4. Quick Lookup", "만든 세그 이름, 정의 확인"),
+        ("seg_lookup", "4. Segment Lookup", "만든 세그 이름, 정의 확인"),
     ]),
     ("세그 고치기", "지금 정의를 받아 고친 뒤 같은 id 로 다시 반영합니다 (owner 는 그대로).", [
-        ("seg_lookup_cli", "1. Lookup (CSV, DSL)", "고칠 세그를 id, 이름으로 받아 CSV 로 저장"),
+        ("seg_lookup_cli", "1. Segment Lookup", "고칠 세그를 id, 이름으로 받아 CSV 로 저장"),
         ("files", "2. CSV 고치기", "structure 열 수정 (결과 파일 화면 또는 엑셀)"),
         ("seg_create", "3. Create / Update", "--update 로 미리보기 → AA 반영"),
     ]),
@@ -95,7 +95,7 @@ def render():
             go("jobs")
     with right:
         st.subheader("바로가기", divider="gray")
-        for pid, label in [("workspaces", "Workspaces (추출)"), ("seg_lookup", "Segment Quick Lookup"),
+        for pid, label in [("workspaces", "Workspaces (추출)"), ("seg_lookup", "Segment Lookup"),
                            ("seg_share", "Segment Share"), ("project_share", "Project Share / Owner"),
                            ("schedule", "Scheduled Extract"), ("health", "점검")]:
             if st.button(label, key=f"db_{pid}", width="stretch"):

@@ -96,7 +96,8 @@ def jm():
 
 
 def track(jid: str | None, height: int = 320, key: str = ""):
-    """작업 1개의 상태 + 로그 꼬리. 실행 중이면 2초마다 새로고침."""
+    """작업 1개의 상태 + 로그 꼬리. 실행 중이면 2초마다 이 칸만 새로 그리고,
+    끝나는 순간 화면 전체를 한 번 그린다 (결과 표, 반영 버튼이 바로 나오고 갱신은 멈춤)."""
     if not jid:
         return None
     m = jm().get(jid)
@@ -106,6 +107,8 @@ def track(jid: str | None, height: int = 320, key: str = ""):
     @st.fragment(run_every=2 if m["status"] in ("queued", "running") else None)
     def _box():
         meta = jm().get(jid) or m
+        if m["status"] in ("queued", "running") and meta["status"] not in ("queued", "running"):
+            st.rerun()
         st.markdown(f"{status_chip(meta['status'])} **{meta['label']}** "
                     f"<span style='opacity:.6'>| {elapsed(meta)}</span>", unsafe_allow_html=True)
         log = jm().read_log(jid, tail=400)

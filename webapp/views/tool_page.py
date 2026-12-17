@@ -19,11 +19,12 @@ import streamlit as st
 from core import argdocs, formmem, projname, scriptmeta, settings, sites, workspace
 from core.safety import US_SPLIT_LAST_OLD
 from core.fileedit import csv_editor, text_editor
-from core.lookupui import folder_row
+from core.lookupui import folder_row, result_files, show_files
 from core.mdview import guide_box
-from core.runpanel import next_steps, run_panel
+from core.runpanel import next_steps, restore_last, run_panel
 from core.tools import BY_ID, Tool
 from core.ui import chips, folder_button, kind_chip, page_header
+from views import seg_lookup
 
 
 def us_rs_note(meta, root: Path):
@@ -813,38 +814,50 @@ def render(tool_id, header: bool = True):
                 "실제 값이 들어 있는 작업 폴더를 사이드바에서 고르세요.", icon=":material/lock:")
         return
     check = [str(meta.consts[n].src) for n in tool.project_consts if n in meta.consts and n not in sets]
+    restore_last(tool, script.parent, key)
     jid0 = st.session_state.get(f"job_{key}")
     jid = run_panel(tool, script, sets, args, key, check_values=check, input_paths=in_paths)
     if jid and jid != jid0:
         mem.ran(mem_now)                        # 실행한 값은 '이전 값' 에 남긴다
     next_steps(jid)
+    if is_lookup:
+        pick = st.session_state.get(f"lkdir_{key}") or workspace.LOOKUP_DEFAULT
+        d = root / workspace.LOOKUP_PARENT / pick
+        st.subheader("조회 결과", divider="gray")
+        st.caption(f"저장할 폴더 `{pick}` 에 있는 파일입니다. 새로고침해도 남아 있습니다.")
+        show_files(d, result_files(d), f"{key}_{pick}")
 
 
 # 한 화면에서 "종류" 로 골라 쓰는 도구 묶음. 첫 도구 id 가 메뉴에 남고 나머지는 그 화면 안에서 고른다
 VARIANT_GROUPS: dict[str, list[tuple[str, str]]] = {
     "seg_input": [("seg_input", "기본 (Global)"), ("seg_input_us", "US (구 AA R/S)"),
                   ("seg_input_scn", "CC 하위 breakdown"), ("seg_input_batch", "Ref Batch (lookup CSV 로 묶음)")],
-    "seg_lookup_cli": [("seg_lookup_cli", "id, 이름으로"), ("seg_lookup_owner", "owner 로"),
-                       ("seg_lookup_pjt", "프로젝트에서")],
+    "seg_lookup_cli": [("seg_lookup", "바로 보기"), ("seg_lookup_cli", "조건으로 찾아 저장"),
+                       ("seg_lookup_owner", "owner 로 찾아 저장"), ("seg_lookup_pjt", "프로젝트에서 찾아 저장")],
     "dr_list": [("dr_list", "목록 보기"), ("dr_upsert", "만들기 + 고치기 (Upsert)"), ("dr_create", "만들기만"),
                 ("dr_update", "고치기만"), ("dr_single", "하나만 고치기")],
     "panel_contents": [("panel_contents", "복제 + 세그 교체 (CC)"), ("panel_recomm", "복제 + 세그 교체 (Recomm)"),
                        ("panel_date", "기간 바꾸기"), ("panel_collapse", "표 접기")],
 }
 VARIANT_PARENT = {i: (g, n) for g, vs in VARIANT_GROUPS.items() for i, n in vs}   # 도구 id → (메뉴 id, 이름)
-GROUP_TITLES = {"seg_input": "Input CSV Maker", "seg_lookup_cli": "Lookup (CSV, DSL)", "dr_list": "Date Ranges",
+GROUP_TITLES = {"seg_input": "Input CSV Maker", "seg_lookup_cli": "Segment Lookup", "dr_list": "Date Ranges",
                 "panel_contents": "Panels"}
+
+
+# 스크립트 화면이 아니라 따로 만든 화면인 종류
+VIEW_VARIANTS = {"seg_lookup": seg_lookup.render}
 
 
 def group_render(group: str):
     root = settings.current_root()
-    opts = [(i, n) for i, n in VARIANT_GROUPS[group] if i == group or resolve(BY_ID[i], root)[0]]
+    opts = [(i, n) for i, n in VARIANT_GROUPS[group] if i == group or i in VIEW_VARIANTS or resolve(BY_ID[i], root)[0]]
     labels = [n for _, n in opts]
     key = f"vg_{group}"
     if st.session_state.get(key) not in labels:
         st.session_state[key] = labels[0]
     pick = st.radio("종류", labels, horizontal=True, key=key, help="이 작업 폴더에 스크립트가 있는 것만 보입니다.")
-    render(opts[labels.index(pick)][0])
+    tid = opts[labels.index(pick)][0]
+    (VIEW_VARIANTS.get(tid) or (lambda: render(tid)))()
 
 
 # ── Extract, Reshape 모드 (테마 고르듯 화면 맨 위에서 고른다. 고른 모드는 두 화면이 같이 쓴다) ──
