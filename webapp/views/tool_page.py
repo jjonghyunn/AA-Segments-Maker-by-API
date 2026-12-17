@@ -19,6 +19,7 @@ import streamlit as st
 from core import argdocs, formmem, projname, scriptmeta, settings, sites
 from core.safety import US_SPLIT_LAST_OLD
 from core.fileedit import csv_editor, text_editor
+from core.mdview import guide_box
 from core.runpanel import next_steps, run_panel
 from core.tools import BY_ID, Tool
 from core.ui import chips, kind_chip, page_header
@@ -731,6 +732,7 @@ def render(tool_id, header: bool = True):
     if meta.doc:
         with st.expander("도구 설명 (스크립트 docstring)", expanded=False):
             st.markdown(meta.doc)
+    guide_box(script, tool.id)
     ph = meta.placeholders()
     if ph:
         st.warning(f"스크립트에 아직 예시 값(YOUR_ 등)인 상수가 있습니다: {', '.join(ph)}. "

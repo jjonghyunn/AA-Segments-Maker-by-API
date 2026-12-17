@@ -12,6 +12,7 @@ local_settings.yaml 에 두는 것 (운영값이라 repo 에 올리지 않음):
 """
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import yaml
@@ -58,8 +59,40 @@ def candidate_roots() -> list[Path]:
     return roots
 
 
+def _root_store() -> Path:
+    from .formmem import store_path
+    return store_path().with_name("last_root.json")
+
+
+def last_root() -> str:
+    """이 PC 에서 마지막으로 고른 작업 폴더. 없으면 빈 글자"""
+    try:
+        d = json.loads(_root_store().read_text(encoding="utf-8"))
+        return str(d.get(str(APP_ROOT)) or "")
+    except (OSError, ValueError, AttributeError):
+        return ""
+
+
+def remember_root(root: Path) -> None:
+    """작업 폴더를 바꿨을 때만 부른다. 웹 설치 폴더마다 따로 1줄. 실패해도 화면은 계속"""
+    p = _root_store()
+    try:
+        d = json.loads(p.read_text(encoding="utf-8"))
+        d = d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        d = {}
+    d[str(APP_ROOT)] = str(root)
+    try:
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
+    except OSError:
+        pass
+
+
 def current_root() -> Path:
+    """고른 폴더. 새로고침, 새 창처럼 아직 고른 게 없으면 이 PC 에서 마지막으로 고른 폴더"""
     import streamlit as st
-    v = st.session_state.get("root")
-    p = Path(v) if v else APP_ROOT
+    if "root" not in st.session_state:
+        st.session_state["root"] = last_root() or str(APP_ROOT)
+    p = Path(st.session_state["root"])
     return p if p.exists() else APP_ROOT

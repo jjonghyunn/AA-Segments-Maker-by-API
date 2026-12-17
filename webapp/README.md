@@ -1,5 +1,5 @@
 # webapp (AA Segment Maker 웹 화면)  
-<sub>2026-12-15  Jonghyun Park w/ Claude</sub>  
+<sub>2026-12-17  Jonghyun Park w/ Claude</sub>  
 
 이 폴더의 도구 스크립트(segment_maker, dateranges, panel_*, data_extract 등)를 브라우저 화면에서 실행합니다.
 **도구 스크립트는 고치지 않습니다.** 화면에서 바꾼 설정 상수는 `run_with.py` 가 그 실행에만 넣습니다.
@@ -164,7 +164,7 @@ python webapp/run_with.py panel_collapse/collapse_panel_tables.py --set PROJECT_
 
 ## 작업 폴더
 
-사이드바에서 작업 폴더를 고릅니다. 상위 폴더에서 같은 도구 구조(segment_maker, data_extract 등)를 가진 폴더를 찾아 보여 줍니다.
+사이드바에서 작업 폴더를 고릅니다. 마지막으로 고른 폴더는 이 PC 에 남아 새로고침하거나 웹을 다시 켜도 그대로입니다. 상위 폴더에서 같은 도구 구조(segment_maker, data_extract 등)를 가진 폴더를 찾아 보여 줍니다.
 실행은 고른 폴더의 스크립트로 합니다 (버전 파일은 가장 높은 버전).
 
 ## 다른 PC, 다른 사람이 볼 때
@@ -173,6 +173,12 @@ python webapp/run_with.py panel_collapse/collapse_panel_tables.py --set PROJECT_
 - 같은 네트워크에 열려면 `.streamlit/config.toml` 의 `[server] address` 를 바꿔야 하며, 그 경우 누구나 AA 반영을 실행할 수 있으니 권장하지 않습니다.
 
 ## 버전 이력
+
+### v1.6 (2026-12-17)
+
+- md 파일을 렌더된 모습으로 표시: 제목, 표, 그림, 코드, 접는 칸. 결과 파일, Segment Quick Lookup 화면에서 md 를 고르면 바로 나오고, '원문 보기' 를 켜면 글자 그대로
+- 도구 화면에 '가이드 문서 (md)' 칸 추가. 그 도구 폴더의 설명 md 와 README 를 화면 안에서 봄
+- 마지막으로 고른 작업 폴더를 이 PC 에 기억. 새로고침하거나 웹을 다시 켜도 그대로 (`%LOCALAPPDATA%\aa_segment_maker\last_root.json`)
 
 ### v1.5 (2026-12-15)
 

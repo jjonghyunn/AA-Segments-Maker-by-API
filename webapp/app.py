@@ -34,8 +34,11 @@ def sidebar_root():
     labels = [r.name for r in roots]
     cur = settings.current_root()
     idx = labels.index(cur.name) if cur.name in labels else 0
-    pick = st.sidebar.selectbox("작업 폴더", labels, index=idx, key="root_pick",
-                                help="캠페인 폴더도 같은 도구 구조라 그대로 열립니다. 실행은 고른 폴더의 스크립트로 합니다.")
+    def _save():                         # 직접 바꿨을 때만 적는다
+        settings.remember_root(roots[labels.index(st.session_state["root_pick"])])
+
+    pick = st.sidebar.selectbox("작업 폴더", labels, index=idx, key="root_pick", on_change=_save,
+                                help="마지막으로 고른 폴더를 이 PC 에 기억합니다. 캠페인 폴더도 같은 도구 구조라 그대로 열립니다. 실행은 고른 폴더의 스크립트로 합니다.")
     st.session_state["root"] = str(roots[labels.index(pick)])
 
 

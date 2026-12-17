@@ -15,6 +15,7 @@ import pandas as pd
 import streamlit as st
 
 from core import aaread, settings, workspace
+from core.mdview import md_file
 from core.ui import page_header
 
 SEG_ID_RE = re.compile(r"s\d{9}_[0-9a-f]{24}")
@@ -52,6 +53,8 @@ def browse_lookup(root):
             st.dataframe(pd.read_csv(p, dtype=str, nrows=LOOKUP_PREVIEW_ROWS, encoding="utf-8-sig"), width="stretch")
         except Exception as e:  # noqa: BLE001
             st.error(f"미리보기 실패: {e}")
+    elif p.suffix.lower() == ".md":
+        md_file(p, "seglookup")
     else:
         st.code(p.read_text(encoding="utf-8", errors="replace")[:30000], language="text")
     st.caption("새 결과 폴더로 저장하려면 Segments > Lookup (CSV, DSL) 화면의 LOOKUP_DIR 을 바꿔 실행하세요.")
