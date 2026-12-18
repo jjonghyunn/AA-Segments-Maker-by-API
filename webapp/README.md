@@ -1,5 +1,5 @@
 # webapp (AA Segment Maker 웹 화면)  
-<sub>2026-12-17  Jonghyun Park w/ Claude</sub>  
+<sub>2026-12-18  Jonghyun Park w/ Claude</sub>  
 
 이 폴더의 도구 스크립트(segment_maker, dateranges, panel_*, data_extract 등)를 브라우저 화면에서 실행합니다.
 **도구 스크립트는 고치지 않습니다.** 화면에서 바꾼 설정 상수는 `run_with.py` 가 그 실행에만 넣습니다.
@@ -115,6 +115,10 @@ python webapp/run_with.py panel_collapse/collapse_panel_tables.py --set PROJECT_
 - 같은 네트워크에 열려면 `.streamlit/config.toml` 의 `[server] address` 를 바꿔야 하며, 그 경우 누구나 AA 반영을 실행할 수 있으니 권장하지 않습니다.
 
 ## 버전 이력
+
+### v1.9 (2026-12-18)
+
+- 오른쪽 위 ⋮ 메뉴에서 고른 테마 (System, Light, Dark) 가 어느 화면에서 새로고침해도 유지됨. 전에는 Streamlit 이 처음 연 화면 주소별로 따로 저장해서, 다른 화면에서 새로고침하면 System 으로 돌아갔음
 
 ### v1.8 (2026-12-17)
 

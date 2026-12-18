@@ -45,8 +45,47 @@ TONE = {"done": "ok", "running": "info", "queued": "mute", "failed": "err", "sto
 KIND_LABEL = {"write": "AA 반영", "read": "AA 조회", "local": "로컬"}
 
 
+# Streamlit 은 ⋮ 메뉴의 테마(System, Light, Dark)를 '처음 연 화면 주소'별로 따로 저장한다.
+# Home 에서 Dark 를 고르고 다른 화면에서 새로고침하면 그 주소엔 값이 없어 System 으로 돌아가므로,
+# 바뀐 값을 모든 화면 주소에 같이 적어 둔다.
+THEME_SYNC_JS = """<script>
+(function () {
+  const ls = window.localStorage, P = "stActiveTheme-", V = "-v2", SNAP = "segmaker-theme-snap", VAL = "segmaker-theme-val";
+  function themeKeys() {
+    const o = {};
+    for (let i = 0; i < ls.length; i++) { const k = ls.key(i); if (k && k.startsWith(P) && k.endsWith(V)) o[k] = ls.getItem(k); }
+    return o;
+  }
+  function paths() {                          // 메뉴에 보이는 화면 + 지금 화면
+    const s = new Set(["/", location.pathname]);
+    document.querySelectorAll('[data-testid="stSidebarNav"] a[href]').forEach(a => { try { s.add(new URL(a.href).pathname); } catch (e) {} });
+    return [...s];
+  }
+  function sync() {
+    const cur = themeKeys(); const raw = ls.getItem(SNAP);
+    let val = null;
+    if (raw === null) {                       // 처음: 값이 하나뿐이면 그 값, 아니면 Home 주소 값
+      const vals = [...new Set(Object.values(cur))];
+      val = vals.length === 1 ? vals[0] : (cur[P + "/" + V] ?? null);
+    } else {
+      let snap = {}; try { snap = JSON.parse(raw); } catch (e) {}
+      for (const k in cur) if (cur[k] !== snap[k]) val = cur[k];
+    }
+    if (val !== null) ls.setItem(VAL, val);
+    const want = ls.getItem(VAL);             // 마지막으로 고른 값. '더 보기'로 숨은 화면도 열면 1초 안에 채운다
+    if (want !== null) for (const p of paths()) if (ls.getItem(P + p + V) !== want) ls.setItem(P + p + V, want);
+    ls.setItem(SNAP, JSON.stringify(themeKeys()));
+  }
+  if (window.__segThemeSync) clearInterval(window.__segThemeSync);
+  window.__segThemeSync = setInterval(sync, 1000); sync();
+})();
+</script>"""
+
+
 def style():
     st.markdown(CSS, unsafe_allow_html=True)
+    with st.sidebar:
+        st.html(THEME_SYNC_JS, unsafe_allow_javascript=True)
 
 
 def copyright_footer(text: str):
