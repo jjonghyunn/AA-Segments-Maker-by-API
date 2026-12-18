@@ -1,12 +1,12 @@
 # aa_create_segment_v2.4.py
 # 2026-05-15  Jonghyun Park w/ Claude
+# updated: 2026-12-18  — 시퀀스 안 'NOT <scope>(' 를 AA Exclude 체크포인트(exclude-next-checkpoint + 컨테이너)로 컴파일, 시퀀스 밖은 without. lookup 의 NOT 표시와 왕복
 # updated: 2026-08-24  — lookup .dsl 라운드트립 수용: (1) OPERATOR_MAP 에 eq/not-eq/not-contains-all-of 추가.
 #                       (2) .dsl 파일 경로도 CSV 경로와 같은 전처리를 타게 통일 (_normalize_dsl_line_tokens 공유) —
 #                       예전엔 CSV 경로만 event-exists 치환 + sequence label strip 을 타서 .dsl 재입력이 대부분 실패.
 #                       (3) metric 숫자비교를 AA 실측 shape (val=total+evt) 으로 래핑, not-event-exists 왕복 추가.
 #                       (4) '?' placeholder / '??' 미지원 구조 노드 / '@daterange:' 를 ParseError 로 명시 거부 —
 #                       조용히 variables/? 로 컴파일돼 AA 400 이 나던 자리를 시끄럽게 만듦.
-# updated: 2026-08-04  — 배너/사용법 문자열에 남아있던 v2.2 잔재를 v2.4 로 정정. INPUT_CSV 기본값을 실재하는 디폴트 파일로 교체 (4곳 모두 없는 파일을 가리켜 --input 없이 실행하면 즉시 에러였음).
 # (이전 버전 이력은 git history / GitHub Releases 참조 — 헤더에는 최근 2개 항목만 남긴다)
 """
 CSV 입력 → AA 세그먼트 일괄 생성 또는 업데이트.
@@ -506,6 +506,13 @@ def _tokenize(text: str) -> list[Token]:
             i += 1
             continue
 
+        # NOT 'Name'!hit( / NOT hit( → NOT + 스코프. 시퀀스 안이면 Exclude 체크포인트,
+        # 밖이면 그 컨테이너를 without 으로 감싼다 (AA 화면의 컨테이너 Exclude, 빨간 줄)
+        m_ex = re.match(r"^NOT\s+(.+)$", condition_text)
+        if m_ex and (_RE_NAMED_SCOPE.match(m_ex.group(1).strip()) or _RE_SCOPE.match(m_ex.group(1).strip())):
+            tokens.append(Token("NOT", "NOT", line=lineno))
+            condition_text = m_ex.group(1).strip()
+
         # AND/OR 뒤에 scope가 오는 경우: AND 'P29'!hit( 또는 OR hit(
         m2 = _RE_NAMED_SCOPE.match(condition_text)
         if m2:
@@ -761,6 +768,8 @@ class _Parser:
             if isinstance(child, SegmentRefNode):
                 child.negated = True
                 return child
+            if isinstance(child, ContainerNode):      # NOT <scope>( : 컨테이너 Exclude
+                return LogicalNode(op="exclude", children=[child])
             raise DSLParseError("NOT은 조건 앞에만 사용 가능합니다 (복합 조건은 NOT ( ... ) 사용)", line=t.line)
         return self._parse_primary()
 
@@ -886,13 +895,18 @@ def _compile_pred(node: Any, parent_context: str) -> dict:
     elif isinstance(node, ConditionNode):
         return _compile_condition(node)
     elif isinstance(node, SequenceNode):
-        return {
-            "func": "sequence",
-            "stream": [_wrap_in_container(step, parent_context) for step in node.steps],
-        }
+        stream: list[dict] = []
+        for step in node.steps:
+            if isinstance(step, LogicalNode) and step.op == "exclude":
+                # AA 시퀀스 Exclude = 체크포인트 바로 앞에 표시 노드를 끼운다 (without 아님)
+                stream.append({"func": "exclude-next-checkpoint"})
+                stream.append(_wrap_in_container(step.children[0], parent_context))
+            else:
+                stream.append(_wrap_in_container(step, parent_context))
+        return {"func": "sequence", "stream": stream}
     elif isinstance(node, LogicalNode):
         # NOT 그룹: LogicalNode(op="not", children=[inner])
-        if node.op == "not":
+        if node.op in ("not", "exclude"):        # 시퀀스 밖의 컨테이너 Exclude 도 without
             inner = _compile_pred(node.children[0], parent_context)
             return {"func": "without", "pred": inner}
         return {
@@ -948,6 +962,22 @@ def _effective_logical_func(pred: dict, parent_context: str) -> str:
             return ""
         return f if f in ("and", "or") else ""
     return ""
+
+
+def _decompile_excluded_step(step: dict, indent: int, parent_context: str) -> list[str]:
+    """시퀀스에서 Exclude 된 체크포인트 (AA 가 바로 앞에 exclude-next-checkpoint 를 끼운 것)
+    → 'NOT <scope>(' 블록.  # EXCLUDE_NOT_PATCH_261218
+    컨테이너가 접혀 조건 한 줄이 되면 'NOT 조건' (= without) 과 구별이 안 되므로 scope 를 항상 적는다."""
+    pad = "  " * indent
+    if step.get("func") == "container":
+        ctx = step.get("context", parent_context) or parent_context
+        desc = step.get("description", "")
+        scope = CONTEXT_TO_SCOPE.get(ctx, ctx)
+        prefix = f"'{desc}'!" if desc else ""
+        return ([f"{pad}NOT {prefix}{scope}("]
+                + _decompile_pred(step.get("pred", {}), indent + 1, ctx) + [f"{pad})"])
+    scope = CONTEXT_TO_SCOPE.get(parent_context, parent_context)
+    return [f"{pad}NOT {scope}("] + _decompile_pred(step, indent + 1, parent_context) + [f"{pad})"]
 
 
 def _decompile_pred(pred: dict, indent: int, parent_context: str) -> list[str]:
@@ -1012,9 +1042,17 @@ def _decompile_pred(pred: dict, indent: int, parent_context: str) -> list[str]:
     if func in ("sequence", "sequence-prefix", "sequence-suffix"):
         stream = pred.get("stream", pred.get("preds", []))
         lines: list[str] = []
-        for i, step in enumerate(stream):
-            step_lines = _decompile_pred(step, indent, parent_context)
-            if i > 0:
+        exclude_next = False      # AA 시퀀스 Exclude: 다음 체크포인트를 'NOT <scope>(' 로
+        for step in stream:
+            if step.get("func") == "exclude-next-checkpoint":
+                exclude_next = True
+                continue
+            if exclude_next:
+                step_lines = _decompile_excluded_step(step, indent, parent_context)
+                exclude_next = False
+            else:
+                step_lines = _decompile_pred(step, indent, parent_context)
+            if lines:
                 lines.append(f"{pad}THEN")
             lines.extend(step_lines)
         return lines

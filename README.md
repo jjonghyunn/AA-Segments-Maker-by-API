@@ -1,14 +1,31 @@
 # AA-Segments-Maker-by-API  
-<sub>2026-12-15  Jonghyun Park w/ Claude</sub>  
+<sub>2026-12-18  Jonghyun Park w/ Claude</sub>  
 
 Adobe Analytics 세그먼트 및 Workspace 데이터 자동화 도구 모음.
 
 ---
 
+
+## 웹 화면 (webapp) - 여기서 시작
+
+아래 도구들을 명령줄 없이 브라우저 화면에서 고르고, 미리보기 후 실행합니다.
+
+| 도구 | 설명 |
+|---|---|
+| `run_web.py` / `run_web.bat` (루트) | 웹 화면 실행 (http://localhost:8510, 이 PC 에서만). 처음엔 `webapp/local_settings.example.yaml` 을 `local_settings.yaml` 로 복사해 채운다 |
+| `webapp/run_with.py` | 공통 실행기. 스크립트를 고치지 않고 설정 상수를 그 실행에만 바꿔 넣는다 (`--set NAME=값`) |
+
+도구별 화면, 미리보기 후 반영, Workspace(추출 폴더) 관리, site / 권역별 추출 예약, 세그 / 프로젝트 공유. 자세한 내용은 [`webapp/README.md`](webapp/README.md).
+
+![webapp Extract 화면](webapp/docs/screenshots/extract.png)
+
+다른 화면 캡처는 [`webapp/README.md`](webapp/README.md#화면-미리보기) 에 있다.
+
 ## 폴더 구조
 
 ```
 AA-Segments-Maker-by-API/
+├── webapp/                 # 아래 도구들을 브라우저 화면에서 실행 (Streamlit, run_web.py / run_web.bat)
 ├── segment_maker/          # 세그먼트 생성·조회·삭제
 │   ├── aa_create_segment_v*.py     (CSV 입력, 생성+업데이트, AA validator patch. **현재 권장**)
 │   ├── aa_segment_lookup.py        (ID/이름 검색 → CSV + .dsl 역변환)
@@ -37,7 +54,6 @@ AA-Segments-Maker-by-API/
 ├── segment_share/          # 본인 owner segment 키워드 매칭 → 일괄 share 추가
 ├── project_share_owner/    # 프로젝트(Workspace) 일괄 share / owner 이관 (MODE 상수로 전환)
 ├── column_filler/          # tb_column_name_mapping 빈 컬럼 유사도 자동 채움
-├── webapp/                 # 위 도구들을 브라우저 화면에서 실행 (Streamlit, run_web.py / run_web.bat)
 └── (루트 유지)             cleanup_recent_json.py, requirements.txt, LICENSE, run_web.py, run_web.bat, .streamlit/
 ```
 
@@ -118,19 +134,6 @@ Workspace 리포트 데이터를 API로 추출 → CSV 출력. dimension 칼럼 
 | `segment_share/` | 본인 owner segment 중 키워드 매칭된 것에 SHARE_USER_IDS 일괄 추가 (`POST /componentmetadata/shares`) |
 | `project_share_owner/` | 프로젝트(Workspace) 일괄 share / owner 이관 — `MODE` 상수로 `share` / `owner` / `both` 전환 |
 
-### webapp/ - 웹 화면
-
-| 도구 | 설명 |
-|---|---|
-| `run_web.py` / `run_web.bat` (루트) | 웹 화면 실행 (http://localhost:8510, 이 PC 에서만). 처음엔 `webapp/local_settings.example.yaml` 을 `local_settings.yaml` 로 복사해 채운다 |
-| `webapp/run_with.py` | 공통 실행기. 스크립트를 고치지 않고 설정 상수를 그 실행에만 바꿔 넣는다 (`--set NAME=값`) |
-
-도구별 화면, 미리보기 후 반영, Workspace(추출 폴더) 관리, site / 권역별 추출 예약, 세그 / 프로젝트 공유. 자세한 내용은 [`webapp/README.md`](webapp/README.md).
-
-![webapp Extract 화면](webapp/docs/screenshots/extract.png)
-
-다른 화면 캡처는 [`webapp/README.md`](webapp/README.md#화면-미리보기) 에 있다.
-
 ### 기타 도구
 
 | 도구 | 설명 |
@@ -168,6 +171,7 @@ COMPANY_ID = "your_aa_company_id"
 | event<N> exists | `event-exists` | `"evt": event` (metric 컨테이너) |
 | 숫자 비교 | `eq` / `gt` / `lt` / `ge` / `le` | `"num": 숫자` |
 | NOT (컨테이너 부정) | `without` wrapper | `"pred": {...}` |
+| 시퀀스 안 Exclude (THEN 체크포인트 제외, 화면의 빨간 줄) | `exclude-next-checkpoint` 표시 + 바로 뒤 체크포인트 | DSL `NOT <scope>(` (예: `NOT 'name'!hit(`) |
 | does not equal | `not-streq` (DSL `not-equals`) | `"str": "값"` |
 | does not equal any of | `not-streq-in` (DSL `not-equal-any-of`) | `"list": [...]` |
 | does not contain | `not-contains` | `"str": "값"` |
@@ -179,7 +183,7 @@ COMPANY_ID = "your_aa_company_id"
 
 Container 스코프: `"hits"` / `"visits"` / `"visitors"`
 
-> **부정(negation) 2가지**: ① 컨테이너 전체 부정 = `without` wrapper, ② leaf 단일 조건 부정 = 위 native `not-*` func (`not-streq`→DSL `not-equals`, `not-streq-in`→`not-equal-any-of`, `not-contains`/`not-starts-with`/`not-exists` …). lookup 이 native func 을 DSL 로 표기하고 maker 가 그대로 되읽어 왕복(round-trip). (⚠ `event-exists`(metric) / numeric `eq` 의 부정은 아직 미매핑.)
+> **부정(negation) 3가지**: ① 컨테이너 전체 부정 = `without` wrapper, ② 시퀀스(THEN) 안 체크포인트 Exclude = `exclude-next-checkpoint` (DSL 은 둘 다 `NOT`, 시퀀스 안 `NOT <scope>(` 만 Exclude 로 컴파일), ③ leaf 단일 조건 부정 = 위 native `not-*` func (`not-streq`→DSL `not-equals`, `not-streq-in`→`not-equal-any-of`, `not-contains`/`not-starts-with`/`not-exists` …). lookup 이 native func 을 DSL 로 표기하고 maker 가 그대로 되읽어 왕복(round-trip). (⚠ `event-exists`(metric) / numeric `eq` 의 부정은 아직 미매핑.)
 
 ---
 

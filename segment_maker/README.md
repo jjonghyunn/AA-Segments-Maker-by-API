@@ -1,5 +1,5 @@
 # segment_maker/  
-<sub>2026-08-25  Jonghyun Park w/ Claude</sub>  
+<sub>2026-12-18  Jonghyun Park w/ Claude</sub>  
 
 Adobe Analytics 세그먼트 생성·조회·삭제 도구 모음.
 
@@ -308,6 +308,26 @@ NOT (
   prop39 contains "prize"
 )
 ```
+
+### 컨테이너 Exclude (NOT + 스코프)
+
+AA 화면에서 컨테이너 왼쪽에 빨간 줄이 붙는 Exclude 는 DSL 에서 `NOT` 을 스코프 앞에 붙여 쓴다.
+
+```
+[sequence-after] visitor(
+  NOT '직전 4주 구매'!hit(
+    orders event-exists
+  )
+  THEN
+  hit(
+    orders event-exists
+  )
+)
+```
+
+- **시퀀스(THEN) 안**: `NOT <scope>(` = 그 체크포인트 Exclude. AA JSON 은 `without` 이 아니라 체크포인트 바로 앞에 `{"func": "exclude-next-checkpoint"}` 를 끼운다. 위 예는 "직전 4주 구매 없음 THEN 구매".
+- **시퀀스 밖**: `NOT <scope>(` 는 `NOT ( ... )` 과 같은 `without` 로 컴파일된다.
+- lookup 이 이 형태로 표시하고 `aa_create_segment_v2.4` 가 되읽어 왕복된다 (2026-12-18). 예전 lookup 은 `? exclude-next-checkpoint` 한 줄 + `THEN` 으로 표시했고, 그 DSL 은 다시 넣으면 파서가 멈춘다.
 
 ### 다중 세그먼트 입력 (.dsl)
 

@@ -1,5 +1,6 @@
 # aa_segment_lookup.py
 # 2026-05-15  Jonghyun Park w/ Claude
+# updated: 2026-12-18       — AA 시퀀스 Exclude (exclude-next-checkpoint) 를 'NOT <scope>(' 로 표시. 예전엔 '? exclude-next-checkpoint' 한 줄 + THEN 으로 떨어졌다
 # ── 변경 이력 (git 히스토리 스크럽됨 — 아래 changelog 가 변경 기록) ──
 # updated: 2026-06-15       — --search 결과에 날짜 필터 추가: --modified-after / --modified-before (YYYY-MM-DD).
 #                            (2026-08-21 정정: 생성일은 expansion=createdDate 로 제공된다. 아래 참조)
@@ -248,6 +249,22 @@ def _effective_logical_func(pred: dict, parent_context: str) -> str:
     return ""
 
 
+def _decompile_excluded_step(step: dict, indent: int, parent_context: str) -> list[str]:
+    """시퀀스에서 Exclude 된 체크포인트 (AA 가 바로 앞에 exclude-next-checkpoint 를 끼운 것)
+    → 'NOT <scope>(' 블록.  # EXCLUDE_NOT_PATCH_261218
+    컨테이너가 접혀 조건 한 줄이 되면 'NOT 조건' (= without) 과 구별이 안 되므로 scope 를 항상 적는다."""
+    pad = "  " * indent
+    if step.get("func") == "container":
+        ctx = step.get("context", parent_context) or parent_context
+        desc = step.get("description", "")
+        scope = CONTEXT_TO_SCOPE.get(ctx, ctx)
+        prefix = f"'{desc}'!" if desc else ""
+        return ([f"{pad}NOT {prefix}{scope}("]
+                + _decompile_pred(step.get("pred", {}), indent + 1, ctx) + [f"{pad})"])
+    scope = CONTEXT_TO_SCOPE.get(parent_context, parent_context)
+    return [f"{pad}NOT {scope}("] + _decompile_pred(step, indent + 1, parent_context) + [f"{pad})"]
+
+
 def _decompile_pred(pred: dict, indent: int, parent_context: str) -> list[str]:
     func = pred.get("func", "")
     pad = "  " * indent
@@ -315,11 +332,21 @@ def _decompile_pred(pred: dict, indent: int, parent_context: str) -> list[str]:
         scope = CONTEXT_TO_SCOPE.get(seq_ctx, seq_ctx)
         inner_pad = "  " * (indent + 1)
         inner_lines: list[str] = []
-        for i, step in enumerate(stream):
-            step_lines = _decompile_pred(step, indent + 1, seq_ctx)
-            if i > 0:
+        exclude_next = False      # AA 시퀀스 Exclude: 다음 체크포인트를 'NOT <scope>(' 로
+        for step in stream:
+            if step.get("func") == "exclude-next-checkpoint":
+                exclude_next = True
+                continue
+            if exclude_next:
+                step_lines = _decompile_excluded_step(step, indent + 1, seq_ctx)
+                exclude_next = False
+            else:
+                step_lines = _decompile_pred(step, indent + 1, seq_ctx)
+            if inner_lines:
                 inner_lines.append(f"{inner_pad}THEN")
             inner_lines.extend(step_lines)
+        if exclude_next:          # 뒤에 체크포인트가 없는 Exclude (AA 에서 나온 적 없음) 는 표시만
+            inner_lines.append(f"{inner_pad}? exclude-next-checkpoint")
         return [f"{pad}[{seq_label}] {scope}("] + inner_lines + [f"{pad})"]
 
     # segment-ref

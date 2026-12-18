@@ -1,8 +1,9 @@
 # dslview.py
-# 2026-12-17  Jonghyun Park w/ Claude
+# 2026-12-18  Jonghyun Park w/ Claude
 """세그 DSL 을 색으로 구분해 보여 준다 (VS Code 처럼 괄호 짝마다 같은 색, 예약어, 따옴표 값)."""
 from __future__ import annotations
 
+import difflib
 import html
 import re
 import zlib
@@ -17,6 +18,10 @@ COLORS = {"kw": ("#0000c8", "#7fb4ff"), "op": ("#795e26", "#dcdcaa"), "str": ("#
 BOX_HEIGHT = 560                 # 이보다 길면 상자 안에서 스크롤
 OPEN_ALL, CLOSE_ALL = "모두 펼치기", "모두 접기"      # 그 사이 숫자는 세그 깊이만큼 나온다
 PICK_MODES = ["이것만 펼치기", "이것만 접기"]
+VIEW_SIDE, VIEW_STACK, VIEW_DIFF = "좌우로", "위아래로", "다른 줄만"
+PICK_MAX = 6                     # 한 번에 고를 수 있는 세그 수 (많으면 화면이 무거워짐)
+SIDE_MAX = 3                     # 좌우로 볼 때 한 줄에 놓는 세그 수 (넘으면 다음 줄)
+DIFF_CONTEXT = 3                 # 다른 줄만 볼 때 앞뒤로 같이 보여 줄 같은 줄 수
 MAX_CHARS = 120000               # 이보다 긴 세그는 앞부분만 (화면이 무거워지지 않게)
 
 _TOKEN = re.compile(r"""
@@ -158,21 +163,71 @@ def _css() -> str:
             f"{body}.dsl-kw,[class^='dsl-b']{{font-weight:700}}</style>")
 
 
-def show_dsl(text: str, key: str) -> None:
-    key = f"{key}_{zlib.crc32(text.encode('utf-8')):08x}"      # 다른 파일을 고르면 접기, 컨테이너 선택도 새로
-    segs = split_segments(text)
+def _box(text: str, level: int | None, picked, only: bool) -> None:
+    st.html(_css() + f'<pre class="dsl">{to_html(text, level, picked, only)}</pre>')
+
+
+def _diff(a: tuple[str, str], b: tuple[str, str]) -> None:
+    """두 세그의 다른 줄만 (앞뒤 몇 줄 같이)"""
+    lines = list(difflib.unified_diff(a[1].splitlines(), b[1].splitlines(), f"1. {a[0]}", f"2. {b[0]}",
+                                      n=DIFF_CONTEXT, lineterm=""))
+    if not lines:
+        st.success("두 세그 정의가 글자까지 같습니다.", icon=":material/check:")
+        return
+    plus = sum(x.startswith("+") and not x.startswith("+++") for x in lines)
+    minus = sum(x.startswith("-") and not x.startswith("---") for x in lines)
+    st.caption(f"빨간 줄(-)은 1번에만, 초록 줄(+)은 2번에만 있습니다. 1번에만 {minus}줄, 2번에만 {plus}줄")
+    body = "\n".join(lines)
+    st.code(body, language="diff", height=BOX_HEIGHT if body.count("\n") > 24 else "content")
+
+
+def _labels(segs: list[tuple[str, str, str]]) -> list[str]:
+    """세그 이름. 같은 이름이 여러 개면 소속 파일 이름을 붙인다"""
+    count: dict[str, int] = {}
+    for n, _, _ in segs:
+        count[n] = count.get(n, 0) + 1
+    return [f"{n}  [{f}]" if count[n] > 1 and f else n for n, _, f in segs]
+
+
+def show_dsl(text: str | list[tuple[str, str]], key: str) -> None:
+    """text: DSL 글자 1개, 또는 (파일 이름, 글자) 여러 개 (파일을 여러 개 골랐을 때)"""
+    sources = text if isinstance(text, list) else [("", text)]
+    key = f"{key}_{zlib.crc32(''.join(t for _, t in sources).encode('utf-8')):08x}"   # 다른 파일을 고르면 접기, 컨테이너 선택도 새로
+    segs = [(n, x, f) for f, t in sources for n, x in split_segments(t)]
+    labels = _labels(segs)
+    items = [("", sources[0][1])] if len(segs) <= 1 and len(sources) == 1 else [(labels[0], segs[0][1])] if segs else []
+    if not items:
+        st.caption("볼 세그가 없습니다.")
+        return
     if len(segs) > 1:
-        i = st.selectbox(f"세그 고르기  :gray[{len(segs)}개 중 1개를 보여 줍니다. 글자를 치면 찾습니다]", range(len(segs)),
-                         format_func=lambda n: f"{n + 1}. {segs[n][0]}", key=f"dslseg_{key}")
-        text, key = segs[i][1], f"{key}_{i}"
-    cut = text[:MAX_CHARS]
+        files = f", 파일 {len(sources)}개" if len(sources) > 1 else ""
+        picks = st.multiselect(f"세그 고르기  :gray[{len(segs)}개{files}. {PICK_MAX}개까지 고르면 나란히 놓고 비교합니다. "
+                               "이름이 같은 세그는 [파일 이름] 이 붙습니다. 글자를 치면 찾습니다]",
+                               range(len(segs)), default=[0], format_func=lambda n: f"{n + 1}. {labels[n]}",
+                               key=f"dslseg_{key}", placeholder="세그 이름으로 찾기",
+                               max_selections=PICK_MAX)
+        if not picks:
+            st.caption("세그를 1개 이상 고르세요.")
+            return
+        items = [(labels[i], segs[i][1]) for i in picks]
+        key = f"{key}_{'-'.join(map(str, picks))}"
+    view = VIEW_SIDE
+    if len(items) > 1:
+        views = [VIEW_SIDE, VIEW_STACK] + ([VIEW_DIFF] if len(items) == 2 else [])
+        view = st.segmented_control("보기", views, default=VIEW_SIDE, key=f"dslview_{key}",
+                                    help=f"좌우로는 한 줄에 {SIDE_MAX}개까지 놓습니다. 다른 줄만은 2개를 골랐을 때 씁니다.") or VIEW_SIDE
+    if view == VIEW_DIFF:
+        _diff(*items)
+        return
+    cuts = [(n, t[:MAX_CHARS]) for n, t in items]
     raw = st.toggle("원문 보기  :gray[복사할 때]", key=f"dslraw_{key}")
-    if raw:
-        st.code(cut, language="text", height=BOX_HEIGHT if cut.count("\n") > 24 else "content")
-    else:
+    level, picked, only = None, [], True
+    if not raw:
         b = st.container()                      # 단계가 많으면(실제 18단계) 한 줄을 다 쓴다
-        names = containers(cut)
-        picked, only = [], True
+        names: dict[str, int] = {}
+        for _, t in cuts:
+            for x, c in containers(t).items():
+                names[x] = names.get(x, 0) + c
         if names:
             c, d = st.columns([2.4, 1], vertical_alignment="bottom")
             picked = c.multiselect("컨테이너  :gray[이름이 붙은 묶음. 고르면 위 단계 버튼보다 먼저 적용]", list(names),
@@ -180,11 +235,31 @@ def show_dsl(text: str, key: str) -> None:
                                    key=f"dslpick_{key}", placeholder="이름으로 찾기")
             only = d.segmented_control("고른 것", PICK_MODES, default=PICK_MODES[0], key=f"dslmode_{key}",
                                        disabled=not picked, label_visibility="collapsed") != PICK_MODES[1]
-        steps = [CLOSE_ALL, *map(str, range(1, max_depth(cut))), OPEN_ALL]
+        steps = [CLOSE_ALL, *map(str, range(1, max(max_depth(t) for _, t in cuts))), OPEN_ALL]
         fold = b.segmented_control("펼칠 단계  :gray[숫자까지 펼치고 더 깊은 것은 접기]", steps, default=OPEN_ALL,
                                    key=f"dslfold_{key}", disabled=bool(picked),
-                                   help="1 은 가장 바깥 묶음만, 숫자가 클수록 안쪽까지 폅니다. 괄호 줄을 누르면 그 묶음만 접고 폅니다.")
+                                   help="1 은 가장 바깥 묶음만, 숫자가 클수록 안쪽까지 폅니다. 괄호 줄을 누르면 그 묶음만 접고 폅니다."
+                                        + (" 여러 세그를 고르면 모두에 같이 적용됩니다." if len(cuts) > 1 else ""))
         level = 0 if fold == CLOSE_ALL else int(fold) if fold and fold.isdigit() else None
-        st.html(_css() + f'<pre class="dsl">{to_html(cut, level, picked, only)}</pre>')
-    if len(text) > MAX_CHARS:
-        st.caption(f"세그 정의가 길어 앞부분 {MAX_CHARS:,}자만 보여 줍니다 (전체 {len(text):,}자). 컨테이너 목록도 앞부분 기준입니다.")
+
+    def one(n: int, name: str, t: str) -> None:
+        if len(cuts) > 1:
+            st.markdown(f"**{n}. {name}**")
+        if raw:
+            st.code(t, language="text", height=BOX_HEIGHT if t.count("\n") > 24 else "content")
+        else:
+            _box(t, level, picked, only)
+
+    if view == VIEW_SIDE and len(cuts) > 1:
+        for s0 in range(0, len(cuts), SIDE_MAX):
+            row = cuts[s0:s0 + SIDE_MAX]
+            for col, (j, (name, t)) in zip(st.columns(len(row) if len(cuts) <= SIDE_MAX else SIDE_MAX),
+                                           enumerate(row, s0 + 1)):
+                with col:
+                    one(j, name, t)
+    else:
+        for j, (name, t) in enumerate(cuts, 1):
+            one(j, name, t)
+    long = [n or "이 세그" for n, t in items if len(t) > MAX_CHARS]
+    if long:
+        st.caption(f"정의가 길어 앞부분 {MAX_CHARS:,}자만 보여 줍니다: {', '.join(long)}. 컨테이너 목록도 앞부분 기준입니다.")

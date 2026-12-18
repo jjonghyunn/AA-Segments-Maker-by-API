@@ -1,5 +1,5 @@
 # lookupui.py
-# 2026-12-17  Jonghyun Park w/ Claude
+# 2026-12-18  Jonghyun Park w/ Claude
 """세그 lookup 작업 폴더 고르기 + 새로 만들기 + 탐색기로 열기 (Segment Lookup 화면의 네 종류 공통)."""
 from __future__ import annotations
 
@@ -65,15 +65,22 @@ def show_files(d: Path, files: list[Path], key: str) -> None:
     df = pd.DataFrame([{"파일": str(p.relative_to(d)), "크기 KB": round(p.stat().st_size / 1024, 1),
                         "수정": datetime.fromtimestamp(p.stat().st_mtime).strftime("%Y-%m-%d %H:%M")} for p in files])
     sel = st.dataframe(df, hide_index=True, width="stretch", on_select="rerun",
-                       selection_mode="single-row",
+                       selection_mode="multi-row",
                        key=f"files_{key}_{len(files)}_{int(files[0].stat().st_mtime)}")   # 새 파일이 생기면 그것부터 보이게
     rows = [r for r in sel.selection.rows if r < len(files)]
-    p = files[rows[0]] if rows else next((x for x in files if x.suffix.lower() == ".csv"), None)
+    picked = [files[r] for r in rows]
+    if len(picked) > 1:
+        if all(x.suffix.lower() == ".dsl" for x in picked):
+            st.markdown(f"**DSL 파일 {len(picked)}개**  :gray[세그를 골라 나란히 비교할 수 있습니다]")
+            show_dsl([(str(x.relative_to(d)), x.read_text(encoding="utf-8", errors="replace")) for x in picked], f"lk_{key}")
+            return
+        st.caption("여러 개를 함께 보는 것은 DSL 파일끼리만 됩니다. 처음 고른 파일만 보여 줍니다.")
+    p = picked[0] if picked else next((x for x in files if x.suffix.lower() == ".csv"), None)
     if p is None:
         st.caption("파일을 고르면 내용을 보여 줍니다.")
         return
     a, b = st.columns([5, 1], vertical_alignment="center")
-    a.markdown(f"**{p.name}**" + ("" if rows else "  :gray[가장 최근 결과. 다른 파일은 위 표에서 고르세요]"))
+    a.markdown(f"**{p.name}**" + ("" if rows else "  :gray[가장 최근 결과. 다른 파일은 위 표에서 고르세요. DSL 은 여러 개 함께 고를 수 있습니다]"))
     b.download_button("받기", p.read_bytes(), p.name, icon=":material/download:", key=f"dl_{key}", width="stretch")
     ext = p.suffix.lower()
     if ext == ".csv":
