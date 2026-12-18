@@ -1,5 +1,6 @@
 # panel_contents.py
 # 2026-05-18  Jonghyun Park w/ Claude
+# updated: 2026-12-18 14:15 — AUTH_JSON_PATH 가 AA_AUTH_JSON 환경변수 우선 참조(맥 겸용), import os 추가
 """
 Adobe Workspace project 의 지정한 panel 들 (기본: 전체) 을 다른 (빈) target project 로
 복제하면서 panel 안의 segment ID 들을 다른 키워드 패턴의 segment 로 자동 swap 하는 도구.
@@ -56,6 +57,7 @@ CC 패턴(CC_<번호>) 매칭 방식 버전.
 """
 from __future__ import annotations
 
+import os
 import argparse
 import copy
 import csv
@@ -74,7 +76,7 @@ import aanalytics2 as api2
 
 # ─── 인증 ──────────────────────────────────────────────────────────
 # Adobe Analytics OAuth S2S auth json — 각자 환경에 맞게 변경
-AUTH_JSON_PATH = r"C:\path\to\your\aanalytics_auth.json"
+AUTH_JSON_PATH = os.environ.get("AA_AUTH_JSON", r"C:\path\to\your\aanalytics_auth.json")
 COMPANY_ID = "your_aa_company_id"
 
 # ─── 대상 프로젝트 ──────────────────────────────────────────────────

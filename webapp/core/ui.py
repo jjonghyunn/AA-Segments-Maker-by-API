@@ -1,5 +1,6 @@
 # ui.py
 # 2026-12-15  Jonghyun Park w/ Claude
+# updated: 2026-12-18 14:16 — '폴더 열기'를 os.startfile 대신 open_in_file_manager 로(맥 겸용)
 """화면 공통 부품: 스타일, 머리말, 상태 칩, 명령 상자, 작업 추적."""
 from __future__ import annotations
 
@@ -176,8 +177,8 @@ def folder_button(col, path: Path | None, key: str):
         near = near.parent
     tip = str(target) + ("" if target.exists() else f"\n\n아직 없는 폴더라 있는 위치까지 엽니다: {near}")
     if col.button("폴더 열기", key=key, icon=":material/folder_open:", help=tip, width="stretch"):
-        import os
-        os.startfile(near)  # noqa: S606
+        from .paths import open_in_file_manager
+        open_in_file_manager(near)
 
 
 def running_banner():

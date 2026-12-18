@@ -1,5 +1,6 @@
 # schedule.py
 # 2026-12-15  Jonghyun Park w/ Claude
+# updated: 2026-12-18 14:16 — 맥/리눅스에서는 예약 화면을 안내만 하고 중단(sched.supported 가드)
 """Scheduled Extract: 자리를 비울 때 site / 권역별로 추출을 예약.
 
 - site 별 '그 나라 종료일 다음 날 01:00' 을 한국 시간으로 보여 준다
@@ -29,6 +30,10 @@ def render():
     root = settings.current_root()
     page_header(f"Extract | {root.name}", "Scheduled Extract",
                 "site 나 권역별로 추출을 예약합니다. 시각은 그 나라 종료일 다음 날 새벽 1시(한국 시간 환산)를 권장합니다.")
+    if not sched.supported():
+        st.info("예약(스케줄) 기능은 Windows 작업 스케줄러 전용이라 이 OS(맥/리눅스)에서는 쓸 수 없습니다. "
+                "맥에서는 Workspaces 화면에서 추출을 직접 실행하세요.", icon=":material/info:")
+        return
     st.info("PC 가 켜져 있고 Windows 에 로그인돼 있어야 실행됩니다. 놓친 시각은 PC 가 켜지는 즉시 실행합니다.",
             icon=":material/schedule:")
     t1, t2 = st.tabs(["새 예약", "등록된 예약"])

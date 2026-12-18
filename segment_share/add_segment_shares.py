@@ -1,5 +1,6 @@
 # add_segment_shares.py
 # 2026-05-13  Jonghyun Park w/ Claude
+# updated: 2026-12-18 14:15 — AUTH_JSON_PATH 가 AA_AUTH_JSON 환경변수 우선 참조(맥 겸용), import os 추가
 # updated: 2026-09-04  — 사용자 상수(OWN_LOGIN_ID · KEYWORDS · TARGET_SEGMENT_IDS_RAW · SHARE_USER_IDS) 전부 비움(예시는 주석).
 #                        공유할 사람의 loginId 를 모르면 ../utils/find_user_id.py 로 조회해 채울 것.
 # updated: 2026-07-29 19:33  — bare placeholder 정리(0/주석) + 미설정 실행 가드 추가
@@ -25,6 +26,7 @@ Adobe Analytics segment 중 이름에 특정 키워드가 들어간 것들에 �
 """
 from __future__ import annotations
 
+import os
 import argparse
 import copy
 import csv
@@ -41,7 +43,7 @@ import aanalytics2 as api2
 # ════════════════════════════════════════════════════════════════════
 
 # Adobe Analytics OAuth S2S auth json — 각자 환경에 맞게 변경
-AUTH_JSON_PATH = r"C:\path\to\your\aanalytics_auth.json"
+AUTH_JSON_PATH = os.environ.get("AA_AUTH_JSON", r"C:\path\to\your\aanalytics_auth.json")
 COMPANY_ID     = "your_aa_company_id"
 
 # RSID 필터 — 빈 문자열 ""이면 모든 RSID. segment 가 어느 RSID 인지 모를 때 전체 검색 권장.

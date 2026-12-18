@@ -2,8 +2,9 @@
 # 2026-12-15  Jonghyun Park w/ Claude
 """AA Segment Maker 웹 화면.
 
-    python run_web.py          (도구 폴더에서, 또는 VS Code ▶)
-    run_web.bat                (더블클릭)
+    python run_web.py          (도구 폴더에서, 또는 VS Code ▶ — 윈/맥 공통)
+    run_web.bat                (윈도우 더블클릭)
+    run_web.command            (맥 더블클릭)
 
 도구 스크립트는 고치지 않는다. 화면에서 바꾼 설정은 webapp/run_with.py 가 이번 실행에만 넣는다.
 """

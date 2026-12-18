@@ -12,7 +12,7 @@ Adobe Analytics 세그먼트 및 Workspace 데이터 자동화 도구 모음.
 
 | 도구 | 설명 |
 |---|---|
-| `run_web.py` / `run_web.bat` (루트) | 웹 화면 실행 (http://localhost:8510, 이 PC 에서만). 처음엔 `webapp/local_settings.example.yaml` 을 `local_settings.yaml` 로 복사해 채운다 |
+| `run_web.py` (공통) / `run_web.bat` (윈도우 더블클릭) / `run_web.command` (맥 더블클릭) | 웹 화면 실행 (http://localhost:8510, 이 PC 에서만). 처음엔 `webapp/local_settings.example.yaml` 을 `local_settings.yaml` 로 복사해 채운다 |
 | `webapp/run_with.py` | 공통 실행기. 스크립트를 고치지 않고 설정 상수를 그 실행에만 바꿔 넣는다 (`--set NAME=값`) |
 
 도구별 화면, 미리보기 후 반영, Workspace(추출 폴더) 관리, site / 권역별 추출 예약, 세그 / 프로젝트 공유. 자세한 내용은 [`webapp/README.md`](webapp/README.md).
@@ -25,7 +25,7 @@ Adobe Analytics 세그먼트 및 Workspace 데이터 자동화 도구 모음.
 
 ```
 AA-Segments-Maker-by-API/
-├── webapp/                 # 아래 도구들을 브라우저 화면에서 실행 (Streamlit, run_web.py / run_web.bat)
+├── webapp/                 # 아래 도구들을 브라우저 화면에서 실행 (Streamlit, run_web.py / run_web.bat[윈] / run_web.command[맥])
 ├── segment_maker/          # 세그먼트 생성·조회·삭제
 │   ├── aa_create_segment_v*.py     (CSV 입력, 생성+업데이트, AA validator patch. **현재 권장**)
 │   ├── aa_segment_lookup.py        (ID/이름 검색 → CSV + .dsl 역변환)
@@ -149,9 +149,17 @@ Workspace 리포트 데이터를 API로 추출 → CSV 출력. dimension 칼럼 
 모든 스크립트 공통: `aanalytics2` 라이브러리 + OAuth Server-to-Server auth JSON.
 
 ```python
-AUTH_JSON_PATH = r"C:\path\to\your\aanalytics_auth.json"
+AUTH_JSON_PATH = os.environ.get("AA_AUTH_JSON", r"C:\path\to\your\aanalytics_auth.json")
 COMPANY_ID = "your_aa_company_id"
 ```
+
+**윈도우/맥 겸용 - 인증 경로 (`AA_AUTH_JSON`)**
+- 모든 스크립트가 `AA_AUTH_JSON` 환경변수를 **먼저** 본다. 설정돼 있으면 그 경로, 없으면 스크립트 상단 기본값을 쓴다.
+- **윈도우**: 스크립트 상단 기본값을 본인 경로로 바꾸거나 환경변수를 준다.
+- **맥/리눅스**: `export AA_AUTH_JSON=/경로/aa_auth.json`. `run_web.command`(맥 더블클릭 런처)는 `~/aa_auth.json` 또는 `~/.config/aa_auth.json` 이 있으면 자동으로 잡아준다.
+- 웹 화면에서 띄운 도구는 띄운 쪽 환경변수를 물려받으므로, 런처나 셸에서 한 번만 설정하면 전체에 적용된다.
+
+**맥/리눅스 참고**: 추출 예약(Scheduled Extract)은 Windows 작업 스케줄러 전용이라 맥/리눅스에서는 화면에서 안내만 뜨고 꺼진다. 추출은 Workspaces 화면에서 직접 실행하면 된다. '폴더 열기' 는 Finder/파일 앱으로 열린다.
 
 ---
 

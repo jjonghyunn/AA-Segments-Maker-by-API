@@ -1,6 +1,7 @@
 # aa_segment_lookup_by_owner.py
 # 2026-08-21  Jonghyun Park w/ Claude
 # updated: 2026-12-18       — AA 시퀀스 Exclude (exclude-next-checkpoint) 를 'NOT <scope>(' 로 표시. 예전엔 '? exclude-next-checkpoint' 한 줄 + THEN 으로 떨어졌다
+# updated: 2026-12-18 14:15 — AUTH_JSON_PATH 가 AA_AUTH_JSON 환경변수 우선 참조(맥 겸용), import os 추가
 # aa_segment_lookup.py 의 사본 — **owner 기준 검색(--owner)** 추가 버전.
 #   · --owner 로 loginId / 이메일 / 이름(부분일치) 지정 → 그 사람이 소유한 세그만 필터
 #   · --owner 단독 사용 가능 (키워드 없이 owner 만으로 검색). --search 와 같이 주면 AND
@@ -90,6 +91,7 @@
 """
 from __future__ import annotations
 
+import os
 import argparse
 import csv
 from concurrent.futures import ThreadPoolExecutor
@@ -109,7 +111,7 @@ import aanalytics2 as api2
 # ════════════════════════════════════════════════════════════════════
 
 # Adobe Analytics OAuth S2S auth json — 각자 환경에 맞게 변경
-AUTH_JSON_PATH = r"C:\path\to\your\aanalytics_auth.json"
+AUTH_JSON_PATH = os.environ.get("AA_AUTH_JSON", r"C:\path\to\your\aanalytics_auth.json")
 COMPANY_ID = "your_aa_company_id"
 
 # ─── 검색(--search) 설정 ───────────────────────────────────────────

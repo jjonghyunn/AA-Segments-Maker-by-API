@@ -1,5 +1,6 @@
 # find_user_id.py
 # 2026-05-04  Jonghyun Park w/ Claude
+# updated: 2026-12-18 14:15 — AUTH_JSON_PATH 가 AA_AUTH_JSON 환경변수 우선 참조(맥 겸용), import os 추가
 """
 AA company의 사용자 검색 → numeric loginId + IMS user ID + 기본 정보 출력.
 
@@ -19,6 +20,7 @@ numeric loginId를 찾기 위한 헬퍼.
 """
 from __future__ import annotations
 
+import os
 import argparse
 import csv
 import sys
@@ -34,7 +36,7 @@ import aanalytics2 as api2
 
 # Adobe Developer Console에서 받은 OAuth Server-to-Server 자격증명 json 경로.
 # Adobe Analytics OAuth S2S auth json — 각자 환경에 맞게 변경
-AUTH_JSON_PATH = r"C:\path\to\your\aanalytics_auth.json"
+AUTH_JSON_PATH = os.environ.get("AA_AUTH_JSON", r"C:\path\to\your\aanalytics_auth.json")
 
 # AA 회사(login company) ID. 어도비 UI URL의 `so:xxxxx` 부분.
 COMPANY_ID = "your_aa_company_id"

@@ -1,5 +1,6 @@
 # aa_dateranges_create.py
 # 2026-05-08  Jonghyun Park w/ Claude
+# updated: 2026-12-18 14:15 — AUTH_JSON_PATH 가 AA_AUTH_JSON 환경변수 우선 참조(맥 겸용), import os 추가
 # updated: 2026-07-29 19:33  — bare placeholder 를 실행 가능한 센티널 0 으로 교체 (NameError 방지)
 """
 사이트별 6값 입력으로 N×8 daterange 일괄 생성 (POST).
@@ -30,6 +31,7 @@ update 도구와 같은 입력 구조 + 같은 산출 공식. 차이점:
 """
 from __future__ import annotations
 
+import os
 import argparse
 import csv
 import sys
@@ -45,7 +47,7 @@ import aanalytics2 as api2
 
 # ─── 인증 ──────────────────────────────────────────────────────────
 # Adobe Analytics OAuth S2S auth json — 각자 환경에 맞게 변경
-AUTH_JSON_PATH = r"C:\path\to\your\aanalytics_auth.json"
+AUTH_JSON_PATH = os.environ.get("AA_AUTH_JSON", r"C:\path\to\your\aanalytics_auth.json")
 COMPANY_ID = "your_aa_company_id"
 
 # ─── 캠페인 글로벌 (사이트 공통) ────────────────────────────────

@@ -1,5 +1,6 @@
 # project_share_owner.py
 # 2026-08-31  Jonghyun Park w/ Claude
+# updated: 2026-12-18 14:15 — AUTH_JSON_PATH 가 AA_AUTH_JSON 환경변수 우선 참조(맥 겸용), import os 추가
 """
 Adobe Analytics **프로젝트(Workspace)** 를 팀원에게 일괄 share 하거나, owner(주인) 를 이관하는 도구.
 MODE 상수 하나로 동작을 전환한다.
@@ -35,6 +36,7 @@ MODE 상수 하나로 동작을 전환한다.
 """
 from __future__ import annotations
 
+import os
 import argparse
 import copy
 import csv
@@ -52,7 +54,7 @@ import aanalytics2 as api2
 
 # ─── 인증 ───
 # Adobe Analytics OAuth S2S auth json — 각자 환경에 맞게 변경
-AUTH_JSON_PATH = r"C:\path\to\your\aanalytics_auth.json"
+AUTH_JSON_PATH = os.environ.get("AA_AUTH_JSON", r"C:\path\to\your\aanalytics_auth.json")
 COMPANY_ID     = "your_aa_company_id"
 
 # ─── 동작 선택 ───

@@ -1,5 +1,6 @@
 # files.py
 # 2026-12-15  Jonghyun Park w/ Claude
+# updated: 2026-12-18 14:16 — '폴더 열기'를 open_in_file_manager 로(맥 겸용)
 """Files: 작업 폴더의 최근 결과 파일 보기, 받기, 탐색기로 열기."""
 from __future__ import annotations
 
@@ -13,6 +14,7 @@ import streamlit as st
 from core import settings
 from core.dslview import show_dsl
 from core.mdview import md_file
+from core.paths import open_in_file_manager
 from core.ui import page_header
 
 SUFFIXES = (".csv", ".xlsx", ".dsl", ".json", ".md", ".txt", ".log")
@@ -58,7 +60,7 @@ def render():
     c1, c2 = st.columns(2)
     c1.download_button("받기", p.read_bytes(), p.name, icon=":material/download:")
     if c2.button("폴더 열기 (탐색기)", icon=":material/folder_open:"):
-        os.startfile(p.parent)  # noqa: S606
+        open_in_file_manager(p.parent)
     if p.suffix.lower() == ".csv":
         try:
             st.dataframe(pd.read_csv(p, dtype=str, nrows=PREVIEW_ROWS, encoding="utf-8-sig"), width="stretch")

@@ -1,5 +1,6 @@
 # extract_data_v5.1.py
 # 2026-11-12  Jonghyun Park w/ Claude
+# updated: 2026-12-18 14:15 — AUTH_JSON_PATH 가 AA_AUTH_JSON 환경변수 우선 참조(맥 겸용), import os 추가
 # updated: 2026-11-19 13:55  — 주석·에러 메시지의 세그먼트 ID 예시를 placeholder 로 교체
 # v5.1 (2026-11-12): **실행 날짜 폴더 출력** — OUTPUT_DATE_SUBDIR (기본 False = 종전과 동일).
 #   · True 면 OUTPUT_DIR 아래 실행 시작일(YYMMDD) 폴더에 저장한다 — output/261106/stack_data_extract_*.csv
@@ -60,6 +61,7 @@ extract_data — AA Workspace 프로젝트의 panel·reportlet 구조를 여러 
 """
 from __future__ import annotations
 
+import os
 import argparse
 import copy
 import csv
@@ -83,7 +85,7 @@ from site_registry import lookup_site, SiteInfo
 
 # ─── 인증 ──────────────────────────────────────────────────────────
 # Adobe Analytics OAuth S2S auth json — 각자 환경에 맞게 변경
-AUTH_JSON_PATH = r"C:\path\to\your\aanalytics_auth.json"
+AUTH_JSON_PATH = os.environ.get("AA_AUTH_JSON", r"C:\path\to\your\aanalytics_auth.json")
 COMPANY_ID = "your_aa_company_id"
 
 # ─── 대상 프로젝트 ──────────────────────────────────────────────────

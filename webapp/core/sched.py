@@ -1,5 +1,6 @@
 # sched.py
 # 2026-12-15  Jonghyun Park w/ Claude
+# updated: 2026-12-18 14:16 — supported() 추가 — 맥/리눅스에서 예약 등록·조회·삭제 비활성화(겸용)
 """추출 예약 (자리를 비울 때 대비).
 
 - Windows 작업 스케줄러에 '한 번 실행' 작업으로 등록한다 (\\AASegMaker\\<작업 폴더 이름>\\ 아래)
@@ -13,6 +14,7 @@ from __future__ import annotations
 import base64
 import re
 import subprocess
+import sys
 from datetime import datetime
 from pathlib import Path
 
@@ -21,6 +23,11 @@ from .paths import SCHED_DIR, WEBAPP_DIR
 
 TASK_ROOT = "\\AASegMaker\\"
 MAIL_SCRIPT = WEBAPP_DIR / "notify_mail.py"
+
+
+def supported() -> bool:
+    """예약은 Windows 작업 스케줄러(schtasks/PowerShell) 전용. 맥/리눅스에서는 비활성화."""
+    return sys.platform.startswith("win")
 
 
 def task_folder(root: Path) -> str:
@@ -55,6 +62,8 @@ def write_cmd(name: str, steps: list[tuple[list[str], Path]], mail_to: str = "")
 
 def register(root: Path, name: str, when: datetime, cmdf: Path) -> tuple[bool, str]:
     """when = 한국 시간 (이 PC 시계 기준)."""
+    if not supported():
+        return False, "예약은 Windows 작업 스케줄러 전용이라 이 OS 에서는 등록할 수 없습니다."
     folder = task_folder(root)
     at = when.strftime("%Y-%m-%dT%H:%M:%S")
     ps = f"""
@@ -72,6 +81,8 @@ Register-ScheduledTask -TaskPath '{folder}' -TaskName '{name}' -Action $a -Trigg
 
 def list_tasks(root: Path | None = None) -> list[dict]:
     """등록된 예약 (root 를 주면 그 작업 폴더 것만)."""
+    if not supported():
+        return []
     ps = r"""
 $ErrorActionPreference = 'SilentlyContinue'
 Get-ScheduledTask -TaskPath '\AASegMaker\*' | ForEach-Object {
@@ -91,6 +102,8 @@ Get-ScheduledTask -TaskPath '\AASegMaker\*' | ForEach-Object {
 
 
 def delete(path: str, name: str) -> tuple[bool, str]:
+    if not supported():
+        return False, "예약은 Windows 전용입니다."
     r = _ps(f"Unregister-ScheduledTask -TaskPath '{path}' -TaskName '{name}' -Confirm:$false; 'ok'")
     ok = "ok" in r.stdout
     return ok, "" if ok else _ps_error(r.stderr)

@@ -1,6 +1,7 @@
 # aa_segment_lookup.py
 # 2026-05-15  Jonghyun Park w/ Claude
 # updated: 2026-12-18       — AA 시퀀스 Exclude (exclude-next-checkpoint) 를 'NOT <scope>(' 로 표시. 예전엔 '? exclude-next-checkpoint' 한 줄 + THEN 으로 떨어졌다
+# updated: 2026-12-18 14:15 — AUTH_JSON_PATH 가 AA_AUTH_JSON 환경변수 우선 참조(맥 겸용), import os 추가
 # ── 변경 이력 (git 히스토리 스크럽됨 — 아래 changelog 가 변경 기록) ──
 # updated: 2026-06-15       — --search 결과에 날짜 필터 추가: --modified-after / --modified-before (YYYY-MM-DD).
 #                            (2026-08-21 정정: 생성일은 expansion=createdDate 로 제공된다. 아래 참조)
@@ -52,6 +53,7 @@
 """
 from __future__ import annotations
 
+import os
 import argparse
 import csv
 import json
@@ -70,7 +72,7 @@ import aanalytics2 as api2
 # ════════════════════════════════════════════════════════════════════
 
 # Adobe Analytics OAuth S2S auth json — 각자 환경에 맞게 변경
-AUTH_JSON_PATH = r"C:\path\to\your\aanalytics_auth.json"
+AUTH_JSON_PATH = os.environ.get("AA_AUTH_JSON", r"C:\path\to\your\aanalytics_auth.json")
 COMPANY_ID = "your_aa_company_id"
 
 # ─── 검색(--search) 설정 ───────────────────────────────────────────

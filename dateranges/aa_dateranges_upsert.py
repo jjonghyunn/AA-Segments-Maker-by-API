@@ -1,5 +1,6 @@
 # aa_dateranges_upsert.py
 # 2026-05-14  Jonghyun Park w/ Claude
+# updated: 2026-12-18 14:15 — AUTH_JSON_PATH 가 AA_AUTH_JSON 환경변수 우선 참조(맥 겸용), import os 추가
 """
 사이트별 6값 → 8 daterange 자동 산출 후 회사 전체 fetch 와 매칭:
   · 이름 prefix 가 이미 존재 → UPDATE (PUT, definition/name 갱신)
@@ -21,6 +22,7 @@ aa_dateranges_update.py + aa_dateranges_create.py 합친 단일 도구.
 """
 from __future__ import annotations
 
+import os
 import argparse
 import csv
 import re
@@ -38,7 +40,7 @@ import aanalytics2 as api2
 
 # ─── 인증 ──────────────────────────────────────────────────────────
 # Adobe Analytics OAuth S2S auth json — 각자 환경에 맞게 변경
-AUTH_JSON_PATH = r"C:\path\to\your\aanalytics_auth.json"
+AUTH_JSON_PATH = os.environ.get("AA_AUTH_JSON", r"C:\path\to\your\aanalytics_auth.json")
 COMPANY_ID = "your_aa_company_id"
 
 # ─── 캠페인 글로벌 (사이트 공통) ────────────────────────────────

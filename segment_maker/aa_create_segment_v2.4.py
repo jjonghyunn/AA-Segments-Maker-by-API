@@ -1,12 +1,7 @@
 # aa_create_segment_v2.4.py
 # 2026-05-15  Jonghyun Park w/ Claude
 # updated: 2026-12-18  — 시퀀스 안 'NOT <scope>(' 를 AA Exclude 체크포인트(exclude-next-checkpoint + 컨테이너)로 컴파일, 시퀀스 밖은 without. lookup 의 NOT 표시와 왕복
-# updated: 2026-08-24  — lookup .dsl 라운드트립 수용: (1) OPERATOR_MAP 에 eq/not-eq/not-contains-all-of 추가.
-#                       (2) .dsl 파일 경로도 CSV 경로와 같은 전처리를 타게 통일 (_normalize_dsl_line_tokens 공유) —
-#                       예전엔 CSV 경로만 event-exists 치환 + sequence label strip 을 타서 .dsl 재입력이 대부분 실패.
-#                       (3) metric 숫자비교를 AA 실측 shape (val=total+evt) 으로 래핑, not-event-exists 왕복 추가.
-#                       (4) '?' placeholder / '??' 미지원 구조 노드 / '@daterange:' 를 ParseError 로 명시 거부 —
-#                       조용히 variables/? 로 컴파일돼 AA 400 이 나던 자리를 시끄럽게 만듦.
+# updated: 2026-12-18 14:15 — AUTH_JSON_PATH 가 AA_AUTH_JSON 환경변수 우선 참조(맥 겸용), import os 추가
 # (이전 버전 이력은 git history / GitHub Releases 참조 — 헤더에는 최근 2개 항목만 남긴다)
 """
 CSV 입력 → AA 세그먼트 일괄 생성 또는 업데이트.
@@ -52,6 +47,7 @@ segment_id 모르거나 많아서 수동 박기 부담:
 """
 from __future__ import annotations
 
+import os
 import argparse
 import csv
 import json
@@ -84,7 +80,7 @@ import aanalytics2 as api2
 
 # ─── 인증 ──────────────────────────────────────────────────────────
 # Adobe Analytics OAuth S2S auth json — 각자 환경에 맞게 변경
-AUTH_JSON_PATH = r"C:\path\to\your\aanalytics_auth.json"
+AUTH_JSON_PATH = os.environ.get("AA_AUTH_JSON", r"C:\path\to\your\aanalytics_auth.json")
 COMPANY_ID = "your_aa_company_id"
 
 # ─── 본인 식별 (segment owner) ────────────────────────────────────

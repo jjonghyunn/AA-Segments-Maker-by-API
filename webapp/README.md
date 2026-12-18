@@ -7,8 +7,9 @@
 ## 실행
 
 ```bash
-python run_web.py        # 도구 폴더(이 webapp 의 상위)에서. VS Code ▶ 로 실행해도 됨
-run_web.bat              # 더블클릭
+python run_web.py        # 도구 폴더(이 webapp 의 상위)에서. VS Code ▶ 로 실행해도 됨 (윈/맥 공통)
+run_web.bat              # 윈도우 더블클릭
+run_web.command          # 맥 더블클릭 (AA_AUTH_JSON 자동 설정 시도)
 ```
 
 - 주소: http://localhost:8510 (이 PC 에서만 열림)
@@ -115,6 +116,11 @@ python webapp/run_with.py panel_collapse/collapse_panel_tables.py --set PROJECT_
 - 같은 네트워크에 열려면 `.streamlit/config.toml` 의 `[server] address` 를 바꿔야 하며, 그 경우 누구나 AA 반영을 실행할 수 있으니 권장하지 않습니다.
 
 ## 버전 이력
+
+### v2.1 (2026-12-18)
+
+- 윈도우와 맥에서 같은 코드로 실행. '폴더 열기' 가 OS 에 맞게 탐색기, Finder, 파일 앱으로 열림. 맥은 `run_web.command` 더블클릭, AA 인증 경로는 `AA_AUTH_JSON` 환경변수 (도구 스크립트 21개 모두 이 변수를 먼저 봄)
+- 추출 예약은 Windows 작업 스케줄러 전용이라 맥, 리눅스에서는 화면에 안내만 나오고 꺼짐
 
 ### v1.10 (2026-12-18)
 
