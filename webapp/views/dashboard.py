@@ -10,20 +10,21 @@ from core.paths import SCHED_DIR
 from core.nav import go
 from core.tools import MENUS, TOOLS
 from core.ui import jm, kind_chip, page_header, status_chip, tile
+from views.tool_page import SEG_HIDDEN, SEG_PAGE, SEG_TITLE
 
 
 # Home 의 작업 흐름. (화면 id, 단계 이름, 한 줄 설명) 순서대로 화살표로 잇는다
 FLOWS = [
-    ("세그 만들기", "명세 CSV 로 입력 파일을 만들고, 그 파일로 세그를 만든 뒤 팀에 공유합니다.", [
-        ("seg_input", "1. Input CSV Maker", "seg_make_ref CSV → input CSV (US, CC 하위 breakdown, Ref Batch 는 화면 안에서 고름)"),
-        ("seg_create", "2. Create / Update", "input CSV 로 미리보기 → AA 반영"),
-        ("seg_share", "3. Segment Share", "결과 세그 id 를 팀원에게 공유"),
-        ("seg_lookup", "4. Segment Lookup", "만든 세그 이름, 정의 확인"),
+    ("콘텐츠 세그 만들기", "Segment Maker 의 Contents 모드. 참조 세그를 받아 두고, 명세 CSV 로 입력 파일을 만든 뒤 세그를 만들어 팀에 공유합니다.", [
+        ("seg_prewarm", "1. 참조 세그 캐시", "Campaign Main Page_Evar, Add to Cart Visit 정의 받아 두기 ((Visit), (Delayed Purchase) 용)"),
+        ("seg_input", "2. Input CSV", "seg_make_ref CSV → input CSV (US, CC 하위 breakdown, Ref Batch 는 화면 안에서 고름)"),
+        ("seg_create_contents", "3. Create / Update", "input CSV 로 미리보기 → AA 반영"),
+        ("seg_share", "4. Segment Share", "결과 세그 id 를 팀원에게 공유"),
     ]),
     ("세그 고치기", "지금 정의를 받아 고친 뒤 같은 id 로 다시 반영합니다 (owner 는 그대로).", [
         ("seg_lookup_cli", "1. Segment Lookup", "고칠 세그를 id, 이름으로 받아 CSV 로 저장"),
         ("files", "2. CSV 고치기", "structure 열 수정 (결과 파일 화면 또는 엑셀)"),
-        ("seg_create", "3. Create / Update", "--update 로 미리보기 → AA 반영"),
+        ("seg_create", "3. Segment Maker", "기본 모드에서 --update 로 미리보기 → AA 반영"),
     ]),
     ("데이터 추출", "Workspace 마다 sites_input 을 두고 추출, 정제합니다. 부재 중이면 예약으로.", [
         ("workspaces", "1. Workspaces", "폴더 고르기, sites_input 편집 (US 2행, 언어변형 검사)"),
@@ -105,5 +106,5 @@ def render():
     for col, menu in zip(cols, MENUS):
         col.markdown(f"**{menu}**")
         for t in TOOLS:
-            if t.menu == menu:
-                col.markdown(f"{kind_chip(t.kind)} {t.title}", unsafe_allow_html=True)
+            if t.menu == menu and t.id not in SEG_HIDDEN:
+                col.markdown(f"{kind_chip(t.kind)} {SEG_TITLE if t.id == SEG_PAGE else t.title}", unsafe_allow_html=True)

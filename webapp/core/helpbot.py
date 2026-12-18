@@ -74,10 +74,11 @@ FAQ: list[tuple[list[str], str, str, str, str]] = [
      "seg_share", "Segment Share"),
     (["세그 수정", "세그먼트 고치기", "정의 바꾸기", "세그 업데이트"], "세그 고치기",
      "1. **Segment Lookup** 으로 지금 정의를 CSV 로 받습니다.\n2. structure 열을 고칩니다.\n"
-     "3. **Create / Update** 에서 update 를 켜고 미리보기 후 반영합니다. owner 는 그대로입니다.", "seg_create", "Create / Update"),
+     "3. **Segment Maker** 기본 모드에서 update 를 켜고 미리보기 후 반영합니다. owner 는 그대로입니다.", "seg_create", "Segment Maker"),
     (["세그 만들기", "세그먼트 생성", "새 세그"], "세그 만들기",
-     "1. **Input CSV Maker** 로 명세 CSV 를 입력 CSV 로 바꿉니다.\n2. **Create / Update** 에서 미리보기 후 반영합니다.\n"
-     "3. 끝나면 바로 팀원에게 공유할 수 있습니다.", "seg_create", "Create / Update"),
+     "**Segment Maker** 에서 모드를 고릅니다.\n- 기본: 직접 쓴 입력 CSV, DSL 로 미리보기 후 반영합니다.\n"
+     "- Contents (콘텐츠 세그): 1. 참조 세그 캐시 2. Input CSV 3. Create / Update 순서입니다.\n"
+     "끝나면 바로 팀원에게 공유할 수 있습니다.", "seg_create", "Segment Maker"),
     (["밤에 돌리기", "예약 추출", "자동 실행", "새벽에 추출", "스케줄"], "추출 예약하기",
      "**Scheduled Extract** 에서 Workspace 를 고르고 예약할 줄에 체크합니다. PC 가 켜져 있고 Windows 에 로그인돼 있어야 실행됩니다.",
      "schedule", "Scheduled Extract"),

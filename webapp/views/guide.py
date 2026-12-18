@@ -37,7 +37,8 @@ PICK = [
     ("1차, 2차처럼 같은 추출을 차수마다 반복한다", "workspaces", "Workspaces"),
     ("밤이나 쉬는 날에 추출을 돌리고 싶다", "schedule", "Scheduled Extract"),
     ("세그 이름이나 정의를 잠깐 확인하고 싶다", "seg_lookup", "Segment Lookup"),
-    ("세그를 새로 만들거나 고치고 싶다", "seg_create", "Create / Update"),
+    ("세그를 새로 만들거나 고치고 싶다 (입력 CSV, DSL 을 직접 씀)", "seg_create", "Segment Maker | 기본"),
+    ("콘텐츠 세그(CC_NN, (Visit), (Delayed Purchase))를 명세 CSV 로 만들고 싶다", "seg_create_contents", "Segment Maker | Contents"),
     ("세그를 팀원에게 공유하고 싶다", "seg_share", "Segment Share"),
     ("지난 프로젝트 패널을 새 프로젝트로 옮기고 싶다", "panel_contents", "Panels"),
 ]
@@ -96,24 +97,27 @@ GUIDE: list[G] = [
           "바로 보기: 세그 id 나 이름 키워드를 넣으면 결과와 정의(DSL)가 나옵니다. 남기려면 아래 '이 폴더에 저장' 을 누릅니다.",
           "정의(DSL)가 길면 괄호 줄을 눌러 접거나, 컨테이너 이름을 골라 '이것만 펼치기' 로 그 조건만 봅니다.",
           "작업 폴더는 용도별로 나눌 수 있습니다. '새 폴더' 로 만들고 '폴더 열기' 로 탐색기에서 봅니다.",
-          "저장한 CSV 의 structure 열을 고쳐 Create / Update 에 넣으면 세그가 고쳐집니다.",
+          "저장한 CSV 의 structure 열을 고쳐 Segment Maker 기본 모드에 넣으면 세그가 고쳐집니다.",
           "'팀원에게 공유하기' 를 누르면 id 가 Segment Share 로 넘어갑니다."]),
-    G("seg_input", "Segments", "Input CSV Maker", "local",
-      "세그 명세(seg_make_ref CSV)를 세그 만들기용 입력 CSV 로 바꿀 때.", [
-          "위에서 종류(기본, US 등)를 고릅니다.", "명세 CSV 경로와 캠페인 이름 바꾸기 값을 확인합니다.",
-          "실행한 뒤 나온 CSV 를 Create / Update 의 입력으로 씁니다."]),
-    G("seg_create", "Segments", "Create / Update", "write", "입력 CSV 로 세그를 만들거나 고칠 때.", [
-        "입력 CSV 를 고르고 내용을 확인합니다.", "새로 만들면 기본 그대로, 있는 세그를 고치면 update 를 켭니다.",
+    G("seg_create", "Segments", "Segment Maker | 기본", "write",
+      "직접 쓴 입력 CSV 나 DSL 로 세그를 만들거나 고칠 때 (Segment Lookup 으로 받은 정의를 고친 것도 됨).", [
+        "맨 위 모드에서 '기본 (범용)' 을 고릅니다.", "입력 CSV 를 고르고 내용을 확인합니다.",
+        "새로 만들면 기본 그대로, 있는 세그를 고치면 update 를 켭니다.",
         "미리보기에서 만들 세그와 고칠 세그 수를 확인합니다.", "확인 체크 후 'AA 에 반영' 을 누르고, 끝나면 바로 팀원에게 공유할 수 있습니다."],
       ["update 는 owner 를 바꾸지 않습니다.",
        "eVar 로 바꾸기와 update 를 같이 켤 때는 CSV 의 id 가 eVar 세그의 id 인지 꼭 확인하세요. 원본 id 면 원본이 덮어써집니다."]),
+    G("seg_create_contents", "Segments", "Segment Maker | Contents", "write",
+      "콘텐츠 클릭 분석 세그(CC_NN 와 그 (Visit), (Delayed Purchase))를 명세 CSV 로 만들 때.", [
+          "맨 위 모드에서 'Contents' 를 고릅니다. 단계 3개를 순서대로 진행합니다.",
+          "참조 세그 캐시 단계: (Visit) 는 Campaign Main Page_Evar 세그를, (Delayed Purchase) 는 거기에 Add to Cart Visit 세그를 "
+          "정의째 펼쳐 넣습니다. 그 정의를 캐시 파일로 받아 둡니다. Add to Cart 는 캠페인과 무관해 보통 이미 있고, Campaign Main Page 는 캠페인마다 받습니다.",
+          "Input CSV 단계: 종류(기본, US, CC 하위 breakdown, Ref Batch)를 고르고 명세 CSV 를 입력 CSV 로 바꿉니다. 캐시에서 참조 세그를 이름으로 찾습니다.",
+          "Create / Update 단계: CACHE_NAME 에 캐시 단계의 캐시 이름을 넣고, 2단계 CSV 로 미리보기 후 반영합니다."],
+      ["참조 세그를 AA 에서 고쳤으면 캐시 단계에서 refresh 를 켜야 합니다. 안 켜면 예전 정의로 세그가 만들어집니다.",
+       "캐시가 없거나 이름이 비어 있으면 참조 조건이 빠진 입력 CSV 가 나옵니다. Input CSV 단계의 경고(_WARN.csv)를 확인하세요."]),
     G("seg_delete", "Segments", "Delete", "write", "잘못 만든 세그를 지울 때.", [
         "세그를 만들 때 나온 result CSV 를 고릅니다.", "SAFE_NAME_PREFIX 를 넣습니다. 이름이 이 글자로 시작하는 세그만 지웁니다.",
         "미리보기 목록을 한 줄씩 확인한 뒤 반영합니다."], ["지운 세그는 되돌릴 수 없습니다."]),
-    G("seg_prewarm", "Segments", "Segment-ref Cache", "read",
-      "세그를 만들기 전에, 다른 세그가 참조하는 세그의 정의를 미리 받아 둘 때.", [
-          "그룹(cache)을 고르고 실행합니다."],
-      ["참조하는 세그의 정의가 AA 에서 바뀌었으면 refresh 를 켜야 합니다. 안 켜면 예전 정의로 세그가 만들어집니다."]),
     # ── Utils ──
     G("users", "Utils", "AA Users", "read", "팀원이나 다른 사람의 loginId 를 찾을 때.", [
         "이름이나 이메일로 찾습니다.", "목록이 오래됐으면 '목록 새로 받기' 를 누릅니다."]),

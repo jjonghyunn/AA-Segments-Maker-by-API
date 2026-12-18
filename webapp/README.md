@@ -27,7 +27,7 @@ run_web.command          # 맥 더블클릭 (AA_AUTH_JSON 자동 설정 시도)
 | Extract | Scheduled Extract | site / 권역별 추출 예약 (그 나라 종료일 다음 날 01:00 를 한국 시간으로 안내) |
 | Extract | Extract, Reshape | 맨 위 모드로 고름: 기본 (범용) / Campaign Main (main raw, others raw) / Contents. 고른 모드는 두 화면이 같이 씀 |
 | Extract | Currency CSV | 보통은 안 씀 (Reshape 가 알아서 받음). 환율표만 따로 받을 때 |
-| Segments | Segment Lookup, Input CSV Maker, Create / Update, Delete, Segment-ref Cache | Segment Lookup 은 바로 보기와 파일 저장(조건, owner, 프로젝트)을 화면 안에서 고름. Input CSV Maker 도 종류를 고름. lookup 결과는 용도별 작업 폴더로 나눠 저장 |
+| Segments | Segment Maker, Delete, Segment Lookup | Segment Maker 는 Extract 처럼 맨 위에서 모드를 고름. 기본 (범용) 은 직접 쓴 입력 CSV, DSL 로 만들기, 고치기. Contents 는 콘텐츠 세그용 3단계 (1. 참조 세그 캐시, 2. Input CSV, 3. Create / Update) 와 참조 세그 캐시가 필요한 이유 설명. Segment Lookup 은 바로 보기와 파일 저장(조건, owner, 프로젝트)을 화면 안에서 고름. lookup 결과는 용도별 작업 폴더로 나눠 저장 |
 | Utils | AA Users, Find User ID, Column Filler | AA Users = 회사 도메인 계정 목록 (팀원 표시) |
 | Sharing | Segment Share | 세그 id 를 붙여 넣어 팀원에게 공유 |
 | Sharing | Project Share / Owner | 프로젝트 공유, owner 이관 (팀원만, 내 프로젝트만). 되돌리기 기록 |
@@ -116,6 +116,14 @@ python webapp/run_with.py panel_collapse/collapse_panel_tables.py --set PROJECT_
 - 같은 네트워크에 열려면 `.streamlit/config.toml` 의 `[server] address` 를 바꿔야 하며, 그 경우 누구나 AA 반영을 실행할 수 있으니 권장하지 않습니다.
 
 ## 버전 이력
+
+### v2.2 (2026-12-18)
+
+- Input CSV Maker, Segment-ref Cache, Create / Update 세 화면을 **Segment Maker** 한 화면으로 합침. Extract 처럼 맨 위에서 모드를 고름
+  - 기본 (범용): 직접 쓴 입력 CSV 나 DSL (Segment Lookup 으로 받아 고친 것 포함) 로 세그를 만들거나 고침
+  - Contents: 콘텐츠 세그 (CC_NN, (Visit), (Delayed Purchase)) 용. 1. 참조 세그 캐시, 2. Input CSV, 3. Create / Update 단계를 화면 안에서 고름
+- Contents 모드에 참조 세그 캐시가 왜 필요한지 설명을 넣음: (Visit) 는 Campaign Main Page_Evar 세그를, (Delayed Purchase) 는 거기에 Add to Cart Visit 세그를 정의째 펼쳐 넣어야 해서 먼저 받아 둠
+- Home 작업 흐름, 사용 설명, 도움말도 새 화면에 맞춤
 
 ### v2.1 (2026-12-18)
 

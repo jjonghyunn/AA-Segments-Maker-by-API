@@ -69,7 +69,11 @@ for m in MENUS:
     for t in TOOLS:
         if t.menu != m:
             continue
-        if t.id in tool_page.MODE_PAGES:                              # 모드: 화면 맨 위에서 기본 / Campaign Main / Contents
+        if t.id == tool_page.SEG_PAGE:                                 # Segment Maker: 기본 / Contents (Input CSV, 캐시, Create 묶음)
+            pages[m].append(P(tool_page.seg_fn(), tool_page.SEG_TITLE, t.id, t.icon))
+        elif t.id in tool_page.SEG_HIDDEN:
+            continue
+        elif t.id in tool_page.MODE_PAGES:                              # 모드: 화면 맨 위에서 기본 / Campaign Main / Contents
             pages[m].append(P(tool_page.mode_fn(t.id), t.title, t.id, t.icon))
         elif t.id in tool_page.MODE_CHILD:
             continue

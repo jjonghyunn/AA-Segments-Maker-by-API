@@ -952,6 +952,78 @@ def mode_render(page: str):
     render(tid, header=False)
 
 
+# ── Segment Maker (Input CSV Maker, Segment-ref Cache, Create / Update 를 한 화면으로. Extract 처럼 모드를 고른다) ──
+SEG_PAGE = "seg_create"                       # 메뉴에 남는 화면 id
+SEG_TITLE = "Segment Maker"
+SEG_MODES = ["기본 (범용)", "Contents"]
+SEG_MODE_NOTES = {
+    "기본 (범용)": "직접 쓴 입력 CSV 나 DSL 로 세그를 만들거나 고칩니다. Segment Lookup 으로 받은 정의를 고쳐 넣어도 됩니다. "
+                   "참조 세그 캐시와 input maker 는 필요 없습니다.",
+    "Contents": "콘텐츠 클릭 분석용 세그(CC_NN 와 그 (Visit), (Delayed Purchase))를 명세 CSV 에서 한 번에 만듭니다. "
+                "1. 참조 세그 캐시, 2. Input CSV, 3. Create / Update 순서로 진행합니다.",
+}
+SEG_STEPS = ["1. 참조 세그 캐시", "2. Input CSV", "3. Create / Update"]
+SEG_STEP_TOOLS = {SEG_STEPS[0]: "seg_prewarm", SEG_STEPS[2]: "seg_create"}   # 2단계는 Input CSV Maker 묶음
+SEG_HIDDEN = {"seg_prewarm", "seg_input", "seg_input_us", "seg_input_scn", "seg_input_batch"}   # 메뉴에서 뺀 도구
+# 다른 화면에서 이 도구로 오면 Segment Maker 의 어느 모드, 단계로 갈지
+SEG_CHILD = {"seg_create": (SEG_MODES[0], SEG_STEPS[0]), "seg_create_contents": ("Contents", SEG_STEPS[2]),
+             "seg_prewarm": ("Contents", SEG_STEPS[0])} | {
+    i: ("Contents", SEG_STEPS[1]) for i in ("seg_input", "seg_input_us", "seg_input_scn", "seg_input_batch")}
+SEG_CONTENTS_WHY = """**왜 참조 세그 캐시가 먼저 필요한가**
+
+콘텐츠 세그는 CC_NN 기본 세그 1개마다 두 가지를 더 만듭니다.
+
+| 세그 | 조건 | 참조하는 세그 |
+|---|---|---|
+| CC_NN (접미사 없음) | 콘텐츠 클릭 (hit) | 없음 |
+| CC_NN (Visit) | 같은 방문 안에서 콘텐츠 클릭 + 캠페인 메인 페이지 방문 | Campaign Main Page (Evar 판) |
+| CC_NN (Delayed Purchase) | 한 방문에서 (Visit 조건 THEN 장바구니 담기), 그 방문엔 주문 없음 THEN 이후 방문에서 주문 | Campaign Main Page (Evar 판) + Add to Cart Visit |
+
+AA 는 세그 안에서 다른 세그를 id 로 참조하는 정의를 받지 않아서, 참조 세그의 정의를 그대로 펼쳐 넣어야 합니다.
+그래서 1단계에서 두 참조 세그의 정의를 캐시 파일(`segment_ref_cache_<이름>.json`)로 받아 두고,
+2단계 input maker 가 그 캐시에서 **이름으로** 참조 세그를 찾아 input CSV 에 펼칩니다.
+캐시가 없거나 이름이 비어 있으면 참조 조건이 통째로 빠진 CSV 가 나옵니다.
+
+- 캠페인마다: Campaign Main Page_Evar 세그 (Global, US 각 1개). 캠페인이 바뀌면 새로 받습니다
+- 캠페인과 무관: Add to Cart Visit (Global, US). 이미 받아 둔 캐시를 그대로 씁니다
+- 원본 세그를 AA 에서 고쳤으면 refresh 를 켜고 다시 받아야 합니다. 안 그러면 예전 정의로 만들어집니다
+- 3단계 Create / Update 의 `CACHE_NAME` 에 같은 캐시 이름을 넣습니다
+"""
+
+
+def seg_render():
+    root = settings.current_root()
+    st.session_state.setdefault("seg_mode", SEG_MODES[0])
+    mode = st.session_state["seg_mode"]
+    page_header(f"Segments | {root.name}", f"{SEG_TITLE} | {mode}" if mode != SEG_MODES[0] else SEG_TITLE,
+                SEG_MODE_NOTES[mode])
+    st.session_state["seg_mode_w"] = mode          # 다른 화면에서 seg_mode 를 바꿔 보내도 위젯과 부딪히지 않게 따로 둔다
+    mode = st.radio("모드", SEG_MODES, horizontal=True, key="seg_mode_w",
+                    on_change=lambda: st.session_state.__setitem__("seg_mode", st.session_state["seg_mode_w"]),
+                    help="\n\n".join(f"{m}: {n}" for m, n in SEG_MODE_NOTES.items()))
+    if mode == SEG_MODES[0]:
+        render("seg_create", header=False)
+        return
+    with st.expander("Contents 세그 만드는 순서와 참조 세그 캐시가 필요한 이유", expanded=False):
+        st.markdown(SEG_CONTENTS_WHY)
+    st.session_state.setdefault("seg_step", SEG_STEPS[0])
+    st.session_state["seg_step_w"] = st.session_state["seg_step"]
+    step = st.segmented_control("단계", SEG_STEPS, key="seg_step_w", selection_mode="single",
+                                on_change=lambda: st.session_state.__setitem__(
+                                    "seg_step", st.session_state["seg_step_w"] or SEG_STEPS[0])) or SEG_STEPS[0]
+    if step == SEG_STEPS[1]:
+        group_render("seg_input")
+    else:
+        render(SEG_STEP_TOOLS[step], header=False)
+
+
+def seg_fn():
+    def _f():
+        seg_render()
+    _f.__name__ = "seg_maker"
+    return _f
+
+
 def mode_fn(page: str):
     def _f():
         mode_render(page)
