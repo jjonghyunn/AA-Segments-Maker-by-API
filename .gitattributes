@@ -1,0 +1,5 @@
+# .gitattributes
+# 2026-12-23  Jonghyun Park w/ Claude
+# bat, cmd 는 CRLF 그대로 저장한다. LF 로 받으면 (zip 다운로드) cmd 가 줄을 잘못 읽어 run_web.bat 이 실행되지 않는다
+*.bat -text
+*.cmd -text

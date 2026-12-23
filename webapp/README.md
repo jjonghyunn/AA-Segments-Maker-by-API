@@ -117,6 +117,10 @@ python webapp/run_with.py panel_collapse/collapse_panel_tables.py --set PROJECT_
 
 ## 버전 이력
 
+### v2.3 (2026-12-23)
+
+- zip 으로 받으면 `run_web.bat` 이 실행되지 않던 문제 수정: 파일이 LF 줄바꿈으로 저장돼 cmd 가 줄을 잘못 읽었음 (`'~dp0"' is not recognized` 등). 이제 CRLF 그대로 저장 (`.gitattributes` 에 `*.bat -text`). git clone 으로 받은 경우는 원래 문제 없음
+
 ### v2.2 (2026-12-18)
 
 - Input CSV Maker, Segment-ref Cache, Create / Update 세 화면을 **Segment Maker** 한 화면으로 합침. Extract 처럼 맨 위에서 모드를 고름
