@@ -1,5 +1,5 @@
 # webapp (AA Segment Maker 웹 화면)  
-<sub>2026-12-18  Jonghyun Park w/ Claude</sub>  
+<sub>2026-12-23  Jonghyun Park w/ Claude</sub>  
 
 이 폴더의 도구 스크립트(segment_maker, dateranges, panel_*, data_extract 등)를 브라우저 화면에서 실행합니다.
 **도구 스크립트는 고치지 않습니다.** 화면에서 바꾼 설정 상수는 `run_with.py` 가 그 실행에만 넣습니다.
@@ -115,7 +115,24 @@ python webapp/run_with.py panel_collapse/collapse_panel_tables.py --set PROJECT_
 - 기본은 이 PC 에서만 열립니다. 실행은 화면을 연 PC 가 아니라 **webapp 을 띄운 PC** 에서, 그 PC 의 AA 인증으로 돕니다.
 - 같은 네트워크에 열려면 `.streamlit/config.toml` 의 `[server] address` 를 바꿔야 하며, 그 경우 누구나 AA 반영을 실행할 수 있으니 권장하지 않습니다.
 
+## AA 인증 파일 고르기
+
+인증 json 경로는 사람마다 다릅니다. **점검** 화면의 '인증 파일' 에서:
+
+1. **내 PC 에서 찾기**: 홈, 다운로드, 문서, 바탕화면, OneDrive 아래에서 이름에 auth 가 든 json 중 client_id, secret 이 있는 파일을 찾습니다 (최대 30초, 내용은 표시하지 않음). 못 찾으면 경로를 직접 붙여 넣습니다.
+2. **이 파일로 저장**: 고른 경로는 이 PC 의 내 Windows 계정 폴더(`%LOCALAPPDATA%\aa_segment_maker\aa_auth_path.txt`)에만 남고 repo 에는 올라가지 않습니다. 화면의 세그, 프로젝트 조회와 웹에서 실행하는 도구(`AA_AUTH_JSON` 을 읽는 스크립트)가 이 파일을 씁니다.
+3. **도구 스크립트에도 적용** (선택): 웹 밖에서 스크립트를 직접 실행할 때도 쓰려면 각 스크립트의 `AUTH_JSON_PATH` 줄을 고른 경로로 바꿉니다. 바꾸기 전 파일은 `webapp/_backup` 에 남습니다.
+4. **연결 확인**: 그 파일로 AA 에 로그인해 봅니다.
+
+환경변수 `AA_AUTH_JSON` 이 있으면 그것이 가장 먼저입니다.
+
 ## 버전 이력
+
+### v2.4 (2026-12-23)
+
+- 점검 화면에 **AA 인증 파일 고르기** 추가: 내 PC 에서 인증 json 찾기, 고른 경로 저장(이 PC 의 내 계정에만), 연결 확인, 도구 스크립트의 `AUTH_JSON_PATH` 일괄 적용
+- 화면의 세그, 프로젝트 조회와 웹에서 실행하는 도구가 고른 인증 파일을 씀 (스크립트 파일은 그대로)
+- Segment Lookup 에 **owner 로 찾기**: 팀원(나 포함)을 고르거나 loginId, 이메일, 이름 일부(쉼표로 여러 명)를 넣으면 그 사람 소유 세그만 봄. 이름 키워드, AA R/S 와 같이 쓰면 모두 맞는 것만. owner 만 고르면 회사 전체를 훑어 몇 분 걸릴 수 있어 AA R/S 를 같이 넣는 것을 권장 (예: AA R/S 하나 2,813건 중 5초). 결과는 기존처럼 팀원에게 공유, 폴더에 저장 가능 (저장은 `aa_segment_lookup_by_owner.py`)
 
 ### v2.3 (2026-12-23)
 
@@ -131,15 +148,15 @@ python webapp/run_with.py panel_collapse/collapse_panel_tables.py --set PROJECT_
 
 ### v2.1 (2026-12-18)
 
-- 윈도우와 맥에서 같은 코드로 실행. '폴더 열기' 가 OS 에 맞게 탐색기, Finder, 파일 앱으로 열림. 맥은 `run_web.command` 더블클릭, AA 인증 경로는 `AA_AUTH_JSON` 환경변수 (도구 스크립트 21개 모두 이 변수를 먼저 봄)
-- 추출 예약은 Windows 작업 스케줄러 전용이라 맥, 리눅스에서는 화면에 안내만 나오고 꺼짐
-
-### v1.10 (2026-12-18)
-
 - DSL 보기에서 세그를 여러 개 (6개까지) 함께 고를 수 있음. 좌우로 (한 줄에 3개까지, 넘으면 다음 줄), 위아래로 나란히 놓아 조건을 비교. 펼칠 단계와 컨테이너 고르기는 고른 세그 모두에 같이 적용되고, 컨테이너 목록은 고른 세그들을 합친 것
 - 세그를 2개 고르면 '다른 줄만' 보기: 1번에만 있는 줄은 빨간색(-), 2번에만 있는 줄은 초록색(+)으로 앞뒤 몇 줄과 함께 보여 줌. 두 정의가 같으면 같다고 알려 줌
 - Segment Lookup 결과 파일 표에서 DSL 파일을 여러 개 함께 고를 수 있음. 고른 파일들의 세그를 한 목록에서 고르고, 이름이 같은 세그는 뒤에 [파일 이름] 이 붙음
 - 시퀀스(THEN) 안에서 Exclude 된 체크포인트 (AA 화면의 빨간 줄) 가 DSL 에 `NOT 'name'!hit(` 처럼 보임. 예전에는 `? exclude-next-checkpoint` 한 줄과 THEN 으로 나와 뜻이 반대로 읽혔음 (lookup 도구 수정, 그 DSL 을 다시 넣어 세그를 만들 수도 있음)
+
+### v1.10 (2026-12-18)
+
+- 윈도우와 맥에서 같은 코드로 실행. '폴더 열기' 가 OS 에 맞게 탐색기, Finder, 파일 앱으로 열림. 맥은 `run_web.command` 더블클릭, AA 인증 경로는 `AA_AUTH_JSON` 환경변수
+- 추출 예약은 Windows 작업 스케줄러 전용이라 맥, 리눅스에서는 화면에 안내만 나오고 꺼짐
 
 ### v1.9 (2026-12-18)
 

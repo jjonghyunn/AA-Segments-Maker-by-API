@@ -1,5 +1,5 @@
 # jobs.py
-# 2026-12-15  Jonghyun Park w/ Claude
+# 2026-12-23  Jonghyun Park w/ Claude
 """
 작업 실행기: 도구 스크립트를 백그라운드로 실행하고 기록을 남긴다.
 
@@ -26,6 +26,7 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 
+from . import authfile
 from .paths import AUDIT_LOG, JOBS_DIR, RUN_WITH
 
 READ_PARALLEL = 3
@@ -165,6 +166,9 @@ class JobManager:
             return False
         log = open(self.log_path(jid), "a", encoding="utf-8", errors="replace")
         env = dict(os.environ, PYTHONUNBUFFERED="1", PYTHONIOENCODING="utf-8")
+        auth, _ = authfile.chosen()                   # 점검 화면에서 고른 인증 파일 (AA_AUTH_JSON 을 읽는 실행기에 전달)
+        if auth:
+            env[authfile.AUTH_ENV_VAR] = auth
         log.write(f"$ {show_cmd(meta['cmd'])}\n(작업 폴더: {meta['cwd']})\n\n")
         log.flush()
         stdin_text = getattr(self, "_stdin", {}).pop(jid, "")

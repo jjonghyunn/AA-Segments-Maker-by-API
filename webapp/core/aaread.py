@@ -1,10 +1,11 @@
 # aaread.py
-# 2026-12-15  Jonghyun Park w/ Claude
+# 2026-12-23  Jonghyun Park w/ Claude
 """화면에서 바로 하는 AA 읽기 (GET 만). 인증, 조회 함수는 작업 폴더의 도구 스크립트를 그대로 불러 쓴다.
 
 - 세그: segment_maker/aa_segment_lookup.py  (_load_auth_headers, _lookup_segment, _search_segments, format_dsl_block)
 - 프로젝트: project_share_owner/project_share_owner.py  (load_auth_headers, get_project)
 - 인증 토큰은 50분 동안 다시 쓰고, 조회 결과는 5분 동안 다시 쓴다.
+- 점검 화면에서 인증 파일을 골라 두면 스크립트의 AUTH_JSON_PATH 대신 그 파일로 로그인한다 (core/authfile.py).
 """
 from __future__ import annotations
 
@@ -15,6 +16,8 @@ import sys
 from pathlib import Path
 
 import streamlit as st
+
+from core import authfile
 
 TOKEN_TTL = 50 * 60
 RESULT_TTL = 5 * 60
@@ -37,6 +40,14 @@ def load_module(path: Path, tag: str):
     return mod
 
 
+def _use_chosen_auth(mod):
+    """화면에서 고른 인증 파일이 있으면 스크립트의 AUTH_JSON_PATH 를 그 값으로 (파일은 안 바꿈)."""
+    p, _ = authfile.chosen()
+    if p and Path(p).is_file() and hasattr(mod, "AUTH_JSON_PATH"):
+        mod.AUTH_JSON_PATH = p
+    return mod
+
+
 def _quiet(fn, *a, **kw):
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
@@ -44,11 +55,11 @@ def _quiet(fn, *a, **kw):
 
 
 def seg_module(root: Path):
-    return load_module(root / "segment_maker" / "aa_segment_lookup.py", "seglookup")
+    return _use_chosen_auth(load_module(root / "segment_maker" / "aa_segment_lookup.py", "seglookup"))
 
 
 def proj_module(root: Path):
-    return load_module(root / "project_share_owner" / "project_share_owner.py", "projshare")
+    return _use_chosen_auth(load_module(root / "project_share_owner" / "project_share_owner.py", "projshare"))
 
 
 @st.cache_resource(ttl=TOKEN_TTL, show_spinner=False)
@@ -76,6 +87,29 @@ def search_segments(root: str, keywords: tuple[str, ...], limit: int = 200) -> l
         return _quiet(m._search_segments, h, g, list(keywords), limit=limit)
     except TypeError:
         return _quiet(m._search_segments, h, g, list(keywords))[:limit]
+
+
+def owner_module(root: Path):
+    return _use_chosen_auth(load_module(root / "segment_maker" / "aa_segment_lookup_by_owner.py", "segowner"))
+
+
+@st.cache_data(ttl=RESULT_TTL, show_spinner=False)
+def resolve_owners(root: str, specs: tuple[str, ...]) -> tuple[list[str], dict[str, str]]:
+    """loginId, 이메일, 이름 일부 → (loginId 목록, {loginId: 이름}). 숫자면 그대로."""
+    m = owner_module(Path(root))
+    h, g = seg_auth(root)
+    umap = _quiet(m._load_user_map, h, g) if any(not s.isdigit() for s in specs) else {}
+    ids, _ = m._resolve_owner_ids(umap, list(specs))
+    return sorted(ids), {i: (umap.get(i) or {}).get("name", "") for i in ids}
+
+
+@st.cache_data(ttl=RESULT_TTL, show_spinner=False)
+def search_by_owner(root: str, owner_ids: tuple[str, ...], keywords: tuple[str, ...], rsid: str = "",
+                    limit: int = 200) -> list[dict]:
+    """owner 소유 세그 (키워드, AA R/S 로 더 좁힐 수 있음). owner 만 주면 회사 전체를 훑어 느림."""
+    m = owner_module(Path(root))
+    h, g = seg_auth(root)
+    return _quiet(m._search_segments, h, g, list(keywords), rsid=rsid, limit=limit, owner_ids=set(owner_ids))
 
 
 def project(root: Path, pid: str, expansion: str = "owner,shares,name,modified") -> dict:

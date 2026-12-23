@@ -15,8 +15,8 @@ import sys
 from pathlib import Path
 
 # 사이드바 맨 아래 표시. 릴리스 태그(webapp/vN.N)와 맞출 것
-APP_VERSION = "v2.3"
-APP_VERSION_DATE = "2026-12-18"
+APP_VERSION = "v2.4"
+APP_VERSION_DATE = "2026-12-23"
 # 사이드바 왼쪽 아래에 작게 표시하는 만든 사람, 시작 시점
 COPYRIGHT = "Jonghyun Park | since 2026-05"
 

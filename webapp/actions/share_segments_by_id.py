@@ -1,5 +1,5 @@
 # share_segments_by_id.py
-# 2026-12-15  Jonghyun Park w/ Claude
+# 2026-12-23  Jonghyun Park w/ Claude
 """세그 id 를 직접 받아 팀원에게 공유 (웹 화면 Segment Share 가 실행하는 스크립트).
 
 add_segment_shares.py 는 이름 키워드로 회사 전체 세그를 훑은 뒤 좁히는 구조라, id 몇 개만 공유할 때 느리다.
@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import re
+import os
 import sys
 from pathlib import Path
 
@@ -38,6 +39,8 @@ def load_tool():
     mod = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = mod
     spec.loader.exec_module(mod)
+    if os.environ.get("AA_AUTH_JSON", "").strip():          # 점검 화면에서 고른 인증 파일 (웹이 넘겨 줌)
+        mod.AUTH_JSON_PATH = os.environ["AA_AUTH_JSON"].strip()
     return mod
 
 
