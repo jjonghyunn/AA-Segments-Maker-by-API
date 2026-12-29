@@ -5,7 +5,7 @@
 계획 파일(PLAN_FILE)의 세그마다: 지금 AA 값이 계획을 만들 때와 같은지 확인 → AA 검사(validate) → 저장 → 다시 읽어 확인.
 - 하나라도 그 사이 바뀌었거나 검사에 걸리면 아무것도 저장하지 않는다
 - 저장 전에 원본 JSON 을 RECORD_DIR 에 남긴다. 되돌리기는 이 기록을 쓴다
-- 인증, DSL 변환은 작업 폴더의 segment_maker/aa_segment_lookup.py 것을 쓴다
+- 인증은 작업 폴더의 segment_maker/aa_segment_lookup.py 것을 쓴다
 
     python edit_segments.py            # 미리보기 (저장 안 함)
     python edit_segments.py --apply    # 저장
@@ -90,7 +90,7 @@ def main() -> int:
             print(f"  ✗ {sid} {e}")
             bad += 1
             continue
-        for ln in E.diff(it["before"], it["after"], t.decompile_definition):
+        for ln in E.diff(it["before"], it["after"]):
             print(f"    {ln}")
         print(f"  {'✗ AA 검사: ' + err if err else '✓ AA 검사 통과'}\n")
         bad += bool(err)

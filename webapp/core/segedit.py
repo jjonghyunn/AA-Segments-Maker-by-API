@@ -3,7 +3,7 @@
 """세그 고치기, 되돌리기의 계산 부분 (화면 views/seg_edit.py 와 실행 스크립트 actions/edit_segments.py 가 같이 쓴다).
 
 정의는 AA 가 준 JSON 에서 필요한 값만 바꾼다. DSL 로 풀었다가 다시 만들면 metric 이 든 시퀀스 등이 달라질 수 있어서다.
-DSL 은 사람이 보는 전 / 후 비교에만 쓴다.
+글(DSL)로 고치는 것도 core/segdsl.py 가 바뀐 부분만 JSON 에 옮긴다.
 """
 from __future__ import annotations
 
@@ -15,6 +15,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import requests
+
+from . import segdsl
 
 API = "https://analytics.adobe.io/api/{gcid}/segments"
 EXPANSION = "definition,name,description,owner,tags,modified"
@@ -256,7 +258,7 @@ def edit_values(seg: dict, var: str, func: str, boxes: set[str], add: list[str],
 
 # ─── 전 / 후 비교, 계획 파일 ───
 
-def diff(before: dict, after: dict, decompile) -> list[str]:
+def diff(before: dict, after: dict) -> list[str]:
     """바뀐 줄 (-는 지금, +는 고친 뒤). 이름과 설명, 그다음 정의"""
     out = []
     for k, label in (("name", "이름"), ("description", "설명")):
@@ -269,10 +271,10 @@ def diff(before: dict, after: dict, decompile) -> list[str]:
         def as_json(d):
             return json.dumps(d, ensure_ascii=False, indent=1, sort_keys=True)
         try:
-            a, b = lines(before["definition"], decompile), lines(after["definition"], decompile)
+            a, b = lines(before["definition"], segdsl.render), lines(after["definition"], segdsl.render)
         except Exception:  # noqa: BLE001
             a = b = []
-        if a == b:                               # DSL 로는 안 보이는 차이면 JSON 으로
+        if a == b:                               # 글로는 안 보이는 차이면 JSON 으로
             a, b = lines(before["definition"], as_json), lines(after["definition"], as_json)
         out += list(difflib.unified_diff(a, b, n=DIFF_CONTEXT, lineterm=""))[2:]
     return out

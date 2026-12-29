@@ -89,6 +89,7 @@ webapp/
   run_with.py                공통 실행기: 스크립트 상수를 바꿔 그대로 실행
   notify_mail.py             예약 실행 결과 메일
   actions/share_segments_by_id.py   Segment Share 가 실행하는 스크립트
+  core/segdsl.py             세그 정의와 글(DSL) 사이 변환
   actions/edit_segments.py   세그 고치기, 되돌리기가 실행하는 스크립트
   core/                      경로, 설정, 작업 대기열, 안전장치, Workspace, 예약, AA 읽기
   views/                     화면
@@ -129,6 +130,12 @@ python webapp/run_with.py panel_collapse/collapse_panel_tables.py --set PROJECT_
 환경변수 `AA_AUTH_JSON` 이 있으면 그것이 가장 먼저입니다.
 
 ## 버전 이력
+
+### v2.6 (2026-12-29)
+
+- 세그 고치기를 조건 값 표 대신 **글(DSL)로 고치기** 로 바꿈. `( evar26 contains "a" OR page in ("b", "c") ) AND event26 exists` 처럼 SQL 비슷하게 적음
+  - 띄어쓰기와 줄바꿈은 몇 개든 같음 (따옴표 안의 값만 적은 그대로). 틀리면 몇째 줄인지 알려 줌. 여러 세그도 하나씩 펼쳐 고칠 수 있음 (20개까지)
+  - 고친 부분만 원본 정의에 옮기고 나머지는 원본 그대로. 글로 풀 수 없는 조건(날짜 범위 등)은 `{{1 ...}}` 로 보이고 원본대로 유지
 
 ### v2.5 (2026-12-29)
 

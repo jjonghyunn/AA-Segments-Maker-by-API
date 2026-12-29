@@ -14,7 +14,7 @@ import re
 import pandas as pd
 import streamlit as st
 
-from core import aaread, segedit, settings
+from core import aaread, segdsl, segedit, settings
 from core.paths import JOBS_DIR, RESTORE_DIR, WEBAPP_DIR
 from core.runpanel import run_panel
 from core.tools import Tool
@@ -25,9 +25,25 @@ ACTION = WEBAPP_DIR / "actions" / "edit_segments.py"
 PLAN_DIR = JOBS_DIR / "edits"
 TOOL = Tool("seg_edit", "Segments", "Segment Edit", "", "", "write", apply_flag="--apply")
 MAX_SEGS = 100                   # 한 번에 고칠 수 있는 세그 수
+MAX_TEXTS = 20                   # 글로 고치기를 쓸 수 있는 세그 수 (넘으면 한꺼번에 바꾸기만)
+OPEN_TEXTS = 1                   # 여러 개일 때 처음부터 펼쳐 둘 글 칸 수
 OPEN_DIFFS = 5                   # 전 / 후 비교를 처음부터 펼쳐 둘 세그 수
 TASKS = ["고치기", "되돌리기"]
-WAYS = ["직접 고치기", "한꺼번에 바꾸기"]
+WAYS = ["글로 고치기", "한꺼번에 바꾸기"]
+EDITOR_MAX_PX = 720              # 정의 글 칸의 최대 높이
+HELP = """
+| 하고 싶은 것 | 적는 법 |
+|---|---|
+| 값 하나 | `evar26 contains "banner"`, `evar40 = "home"`, `evar40 starts-with "de:"` |
+| 값 여러 개 중 하나 | `evar26 contains-any-of ["a", "b"]`, `page in ("a", "b")` |
+| 아닌 것 | `NOT evar26 contains "a"`, `evar26 not contains "a"`, `NOT ( ... )` |
+| 값이 있는지, 이벤트가 있었는지 | `evar26 exists`, `event26 exists` |
+| 묶기 | `( A OR B ) AND C` (AND 와 OR 를 같이 쓸 때는 괄호가 꼭 있어야 합니다) |
+| 이름 붙은 컨테이너 | `'KV'!hit( ... )`, 범위는 hit / visit / visitor |
+| 순서 | `visit( A THEN B )`, 사이 간격은 `visit( A THEN WITHIN 1 page THEN B )` |
+
+대소문자는 AND, OR 같은 말과 변수 이름에서는 상관없고, 따옴표 안의 값은 적은 그대로 들어갑니다.
+"""
 WHERE = {"value": "조건 값", "name": "이름", "description": "설명", "box": "컨테이너 이름"}
 STATUS = {"applied": "반영됨", "applied_diff": "반영됨 (확인 필요)", "failed": "실패", "unknown": "확인 못 함", "pending": "실행 안 됨"}
 
@@ -59,23 +75,35 @@ def _clear_after_apply() -> None:
 
 
 def _show_diffs(root, items: list[dict]) -> None:
-    dec = aaread.seg_module(root).decompile_definition
     for i, it in enumerate(items):
         with st.expander(it["before"]["name"] or it["id"], expanded=i < OPEN_DIFFS):
-            st.code("\n".join(segedit.diff(it["before"], it["after"], dec)), language="diff")
+            st.code("\n".join(segedit.diff(it["before"], it["after"])), language="diff")
 
 
 # ─── 고치기 ───
 
+def _tidy(key: str, definition: dict) -> None:
+    """글을 줄 맞춰 다시 적는다 (뜻은 그대로)"""
+    try:
+        st.session_state[key] = segdsl.render(segdsl.build(st.session_state[key], definition))
+    except segdsl.DslError:
+        pass                                          # 틀린 곳은 화면에 이미 나와 있다
+
+
 def _direct(seg: dict) -> dict:
-    """세그 1개: 이름, 설명, 조건 값 표 (또는 정의 JSON)"""
+    """세그 1개: 이름, 설명, 정의를 글로"""
     k = f"{seg['id']}_{st.session_state['se_load']}"
     out = copy.deepcopy(seg)
     out["name"] = st.text_input("이름", seg["name"], key=f"se_n_{k}").strip()
     out["description"] = st.text_area("설명", seg["description"], key=f"se_d_{k}", height=80)
     if not out["name"]:
         raise segedit.EditError("이름이 비어 있습니다")
-    if st.toggle("정의 JSON 직접 고치기  :gray[조건을 새로 만들거나 구조를 바꿀 때]", key=f"se_j_{k}"):
+    try:
+        text = segdsl.render(seg["definition"])
+    except segdsl.DslError as e:
+        st.info(str(e))
+        text = ""
+    if not text or st.toggle("정의 JSON 으로 고치기  :gray[글로 안 되는 것만]", key=f"se_j_{k}"):
         txt = st.text_area("정의 JSON", json.dumps(seg["definition"], ensure_ascii=False, indent=1), key=f"se_jt_{k}", height=420)
         try:
             out["definition"] = json.loads(txt)
@@ -84,26 +112,14 @@ def _direct(seg: dict) -> dict:
         if not isinstance(out["definition"], dict) or not out["definition"].get("container"):
             raise segedit.EditError("정의 JSON 에 container 가 없습니다")
         return out
-    ls = [x for x in segedit.leaves(out["definition"]) if x.key]
-    if not ls:
-        st.caption("값을 고칠 수 있는 조건이 없습니다.")
-        return out
-    show = [json.dumps(x.value, ensure_ascii=False) if x.key == "list" else str(x.value) for x in ls]
-    df = pd.DataFrame({"컨테이너": [x.box for x in ls], "변수": [x.var for x in ls], "조건": [x.func for x in ls], "값": show})
-    st.caption('값 칸을 두 번 눌러 고칩니다. 값이 여러 개인 조건은 ["a", "b"] 모양을 지켜 주세요.')
-    ed = st.data_editor(df, key=f"se_t_{k}", hide_index=True, width="stretch", disabled=["컨테이너", "변수", "조건"])
-    for x, old, new in zip(ls, show, ed["값"]):
-        if new == old:
-            continue
-        if new is None or not str(new).strip():
-            raise segedit.EditError(f"{x.var} 조건의 값이 비어 있습니다")
-        try:
-            v = json.loads(new) if x.key == "list" else (float(new) if "." in new else int(new)) if x.key == "num" else new
-        except ValueError as e:
-            raise segedit.EditError(f"{x.var} 값 형식이 틀렸습니다: {new}") from e
-        if x.key == "list" and not (isinstance(v, list) and v and all(isinstance(y, str) and y for y in v)):
-            raise segedit.EditError(f'{x.var} 값은 ["a", "b"] 모양이어야 합니다')
-        x.node[x.key] = v
+    key = f"se_q_{k}"
+    st.session_state.setdefault(key, text)
+    txt = st.text_area("정의  :gray[띄어쓰기, 줄바꿈은 몇 개든 같습니다. 다 고치면 Ctrl+Enter]", key=key,
+                       height=min(max(19 * text.count("\n") + 60, 160), EDITOR_MAX_PX))
+    if "{{" in text:
+        st.caption("{{1 ...}} 은 글로 풀 수 없는 조건(날짜 범위 등)입니다. 그대로 두면 원본대로 들어갑니다.")
+    st.button("줄 맞추기", key=f"se_tidy_{k}", icon=":material/format_align_left:", on_click=_tidy, args=(key, seg["definition"]))
+    out["definition"] = segdsl.build(txt, seg["definition"])
     return out
 
 
@@ -194,14 +210,22 @@ def _edit(root, s: dict) -> None:
         return
     st.subheader("바꿀 내용", divider="gray")
     way = WAYS[1]
-    if len(chosen) == 1:
+    if len(chosen) <= MAX_TEXTS:
         way = st.segmented_control("방법", WAYS, default=WAYS[0], key="se_way") or WAYS[0]
+    if way == WAYS[0]:
+        st.html('<style>[class*="st-key-se_q_"] textarea{font-family:Consolas,"D2Coding",monospace !important;line-height:1.55}</style>')
+        with st.expander("적는 법", icon=":material/help:"):
+            st.markdown(HELP)
     items, errors, notes, same_ = [], [], [], []
     fn = _bulk_form(chosen) if way == WAYS[1] else None
-    for r in chosen:
+    for i, r in enumerate(chosen):
         try:
-            new, msgs = fn(r) if fn else (_direct(r), [])
-        except segedit.EditError as e:
+            if fn:
+                new, msgs = fn(r)
+            else:
+                with st.expander(r["name"] or r["id"], expanded=i < OPEN_TEXTS) if len(chosen) > 1 else st.container():
+                    new, msgs = _direct(r), []
+        except (segedit.EditError, segdsl.DslError) as e:
             errors.append(f"{r['name']}: {e}")
             continue
         notes += [f"{r['name']}: {m}" for m in msgs]

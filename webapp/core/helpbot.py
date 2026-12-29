@@ -74,7 +74,7 @@ FAQ: list[tuple[list[str], str, str, str, str]] = [
      "seg_share", "Segment Share"),
     (["세그 수정", "세그먼트 고치기", "정의 바꾸기", "세그 업데이트"], "세그 고치기",
      "1. **Segment Lookup** 으로 찾아 표에서 세그를 고르고 '고른 세그 고치기' 를 누릅니다 (여러 개 가능).\n"
-     "2. 값을 바꾸고 전 / 후를 확인합니다.\n3. 미리보기 후 반영합니다. owner 는 그대로입니다.\n"
+     "2. 정의를 SQL 처럼 글로 고치고 전 / 후를 확인합니다.\n3. 미리보기 후 반영합니다. owner 는 그대로입니다.\n"
      "구조를 크게 바꿀 때는 CSV 로 받아 structure 열을 고친 뒤 **Segment Maker** 기본 모드에서 update 를 켭니다.",
      "seg_lookup_cli", "Segment Lookup"),
     (["세그 되돌리기", "세그 원복", "수정 취소", "이전 정의로"], "고친 세그 되돌리기",
