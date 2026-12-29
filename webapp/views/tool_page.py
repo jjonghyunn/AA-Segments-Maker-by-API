@@ -1,5 +1,5 @@
 # tool_page.py
-# 2026-12-15  Jonghyun Park w/ Claude
+# 2026-12-29  Jonghyun Park w/ Claude
 """도구 화면 (등록표의 도구마다 같은 틀).
 
 1. 어떤 파일을 실행하는지 (작업 폴더 / 최신 버전, 다른 버전 목록)
@@ -24,7 +24,7 @@ from core.mdview import guide_box
 from core.runpanel import next_steps, restore_last, run_panel
 from core.tools import BY_ID, Tool
 from core.ui import chips, folder_button, kind_chip, page_header
-from views import seg_lookup
+from views import seg_edit, seg_lookup
 
 
 def us_rs_note(meta, root: Path):
@@ -833,7 +833,8 @@ VARIANT_GROUPS: dict[str, list[tuple[str, str]]] = {
     "seg_input": [("seg_input", "기본 (Global)"), ("seg_input_us", "US (구 AA R/S)"),
                   ("seg_input_scn", "CC 하위 breakdown"), ("seg_input_batch", "Ref Batch (lookup CSV 로 묶음)")],
     "seg_lookup_cli": [("seg_lookup", "바로 보기"), ("seg_lookup_cli", "조건으로 찾아 저장"),
-                       ("seg_lookup_owner", "owner 로 찾아 저장"), ("seg_lookup_pjt", "프로젝트에서 찾아 저장")],
+                       ("seg_lookup_owner", "owner 로 찾아 저장"), ("seg_lookup_pjt", "프로젝트에서 찾아 저장"),
+                       ("seg_edit", "고치기 / 되돌리기")],
     "dr_list": [("dr_list", "목록 보기"), ("dr_upsert", "만들기 + 고치기 (Upsert)"), ("dr_create", "만들기만"),
                 ("dr_update", "고치기만"), ("dr_single", "하나만 고치기")],
     "panel_contents": [("panel_contents", "복제 + 세그 교체 (CC)"), ("panel_recomm", "복제 + 세그 교체 (Recomm)"),
@@ -845,7 +846,7 @@ GROUP_TITLES = {"seg_input": "Input CSV Maker", "seg_lookup_cli": "Segment Looku
 
 
 # 스크립트 화면이 아니라 따로 만든 화면인 종류
-VIEW_VARIANTS = {"seg_lookup": seg_lookup.render}
+VIEW_VARIANTS = {"seg_lookup": seg_lookup.render, "seg_edit": seg_edit.render}
 
 
 def group_render(group: str):

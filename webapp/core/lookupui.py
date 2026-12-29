@@ -1,5 +1,5 @@
 # lookupui.py
-# 2026-12-18  Jonghyun Park w/ Claude
+# 2026-12-29  Jonghyun Park w/ Claude
 """세그 lookup 작업 폴더 고르기 + 새로 만들기 + 탐색기로 열기 (Segment Lookup 화면의 네 종류 공통)."""
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
-from . import workspace
+from . import nav, workspace
 from .dslview import show_dsl
 from .mdview import md_file
 from .ui import folder_button
@@ -57,6 +57,12 @@ def result_files(d: Path) -> list[Path]:
                   key=lambda p: p.stat().st_mtime, reverse=True)
 
 
+def edit_button(ids: list[str], key: str) -> None:
+    st.button(f"고른 세그 고치기 ({len(ids)}개)", key=key, icon=":material/edit:", disabled=not ids,
+              on_click=nav.to_edit, args=(ids,),
+              help="표 왼쪽 칸에서 세그를 고르세요. AA 의 지금 정의를 다시 읽어 고치고, 확인 뒤에 반영합니다.")
+
+
 def show_files(d: Path, files: list[Path], key: str) -> None:
     """파일 표. 고른 파일(안 고르면 가장 최근 결과 CSV)의 내용을 아래에 보여 준다"""
     if not files:
@@ -93,7 +99,13 @@ def show_files(d: Path, files: list[Path], key: str) -> None:
             st.info("결과가 0건입니다 (열 이름만 있는 파일). 조건에 맞는 세그가 없었습니다.", icon=":material/search_off:")
         else:
             st.caption(f"{len(t)}건" + (" (앞부분만)" if len(t) == PREVIEW_ROWS else ""))
-            st.dataframe(t, hide_index=True, width="stretch")
+            if "segment_id" not in t:
+                st.dataframe(t, hide_index=True, width="stretch")
+                return
+            sel = st.dataframe(t, hide_index=True, width="stretch", on_select="rerun", selection_mode="multi-row",
+                               key=f"csv_{key}_{p.name}_{int(p.stat().st_mtime)}")
+            ids = [str(t["segment_id"].iloc[r]) for r in sel.selection.rows if r < len(t)]
+            edit_button(ids, f"csvedit_{key}")
     elif ext == ".md":
         md_file(p, f"lk_{key}")
     elif ext == ".dsl":

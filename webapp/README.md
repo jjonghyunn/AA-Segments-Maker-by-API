@@ -1,5 +1,5 @@
 # webapp (AA Segment Maker 웹 화면)  
-<sub>2026-12-23  Jonghyun Park w/ Claude</sub>  
+<sub>2026-12-29  Jonghyun Park w/ Claude</sub>  
 
 이 폴더의 도구 스크립트(segment_maker, dateranges, panel_*, data_extract 등)를 브라우저 화면에서 실행합니다.
 **도구 스크립트는 고치지 않습니다.** 화면에서 바꾼 설정 상수는 `run_with.py` 가 그 실행에만 넣습니다.
@@ -27,7 +27,7 @@ run_web.command          # 맥 더블클릭 (AA_AUTH_JSON 자동 설정 시도)
 | Extract | Scheduled Extract | site / 권역별 추출 예약 (그 나라 종료일 다음 날 01:00 를 한국 시간으로 안내) |
 | Extract | Extract, Reshape | 맨 위 모드로 고름: 기본 (범용) / Campaign Main (main raw, others raw) / Contents. 고른 모드는 두 화면이 같이 씀 |
 | Extract | Currency CSV | 보통은 안 씀 (Reshape 가 알아서 받음). 환율표만 따로 받을 때 |
-| Segments | Segment Maker, Delete, Segment Lookup | Segment Maker 는 Extract 처럼 맨 위에서 모드를 고름. 기본 (범용) 은 직접 쓴 입력 CSV, DSL 로 만들기, 고치기. Contents 는 콘텐츠 세그용 3단계 (1. 참조 세그 캐시, 2. Input CSV, 3. Create / Update) 와 참조 세그 캐시가 필요한 이유 설명. Segment Lookup 은 바로 보기와 파일 저장(조건, owner, 프로젝트)을 화면 안에서 고름. lookup 결과는 용도별 작업 폴더로 나눠 저장 |
+| Segments | Segment Maker, Delete, Segment Lookup | Segment Maker 는 Extract 처럼 맨 위에서 모드를 고름. 기본 (범용) 은 직접 쓴 입력 CSV, DSL 로 만들기, 고치기. Contents 는 콘텐츠 세그용 3단계 (1. 참조 세그 캐시, 2. Input CSV, 3. Create / Update) 와 참조 세그 캐시가 필요한 이유 설명. Segment Lookup 은 바로 보기와 파일 저장(조건, owner, 프로젝트)을 화면 안에서 고름. lookup 결과는 용도별 작업 폴더로 나눠 저장. 고른 세그를 고치고 되돌리기 |
 | Utils | AA Users, Find User ID, Column Filler | AA Users = 회사 도메인 계정 목록 (팀원 표시) |
 | Sharing | Segment Share | 세그 id 를 붙여 넣어 팀원에게 공유 |
 | Sharing | Project Share / Owner | 프로젝트 공유, owner 이관 (팀원만, 내 프로젝트만). 되돌리기 기록 |
@@ -76,6 +76,7 @@ run_web.command          # 맥 더블클릭 (AA_AUTH_JSON 자동 설정 시도)
 - 차단 목록 프로젝트, 예시 값(`YOUR_` 등)이 남은 설정은 실행이 잠깁니다.
 - sites_input 검사: US 2행 분할, 부모에 포함된 언어변형 site, 언어변형 기간, 시작일 > 종료일.
 - AA 반영 작업은 `_jobs/audit.jsonl` 에 남습니다. 화면에서 고친 입력 파일은 저장 전 판을 `_backup/` 에 남깁니다 (파일 1개, 20MB 한도).
+- 세그 고치기: 화면에서 읽은 뒤 다른 사람이 바꾼 세그가 있거나 AA 정의 검사에 걸리면 아무것도 저장하지 않습니다. 저장 직전 원본은 `_jobs/restore/` 에 남습니다.
 - 프로젝트 owner 이관 직전 상태를 `_jobs/restore/` 에 남기고, 그 기록으로 되돌릴 수 있습니다 (추가된 공유는 기록만).
 
 ## 구조
@@ -88,6 +89,7 @@ webapp/
   run_with.py                공통 실행기: 스크립트 상수를 바꿔 그대로 실행
   notify_mail.py             예약 실행 결과 메일
   actions/share_segments_by_id.py   Segment Share 가 실행하는 스크립트
+  actions/edit_segments.py   세그 고치기, 되돌리기가 실행하는 스크립트
   core/                      경로, 설정, 작업 대기열, 안전장치, Workspace, 예약, AA 읽기
   views/                     화면
   data/rsid_timezones.csv    AA R/S 시간대 표
@@ -127,6 +129,15 @@ python webapp/run_with.py panel_collapse/collapse_panel_tables.py --set PROJECT_
 환경변수 `AA_AUTH_JSON` 이 있으면 그것이 가장 먼저입니다.
 
 ## 버전 이력
+
+### v2.5 (2026-12-29)
+
+- Segment Lookup 에 **고치기 / 되돌리기** 추가. 조회 결과나 저장한 lookup CSV 표에서 세그를 1개나 여러 개 고르고 '고른 세그 고치기' 를 누르면 AA 의 지금 정의를 다시 읽어 고침
+  - 1개: 이름, 설명, 조건 값 표, 정의 JSON 을 직접 고침
+  - 여러 개: 찾아 바꾸기(조건 값, 이름, 설명, 컨테이너 이름), 조건 값 추가 / 삭제(컨테이너 지정 가능), 설명에 한 줄 추가를 한꺼번에
+  - 세그마다 전 / 후를 보여 주고, 미리보기에서 AA 에 정의가 맞는지 검사(저장 안 함)한 뒤 반영. 반영하면 다시 읽어 확인
+  - 내 세그만 처음부터 체크됨. owner, tag, AA R/S 는 바꾸지 않음
+- **되돌리기**: 반영 직전 원본 정의를 기록해 두고 골라서 되돌림. 반영 뒤에 다른 수정이 있던 세그는 덮어쓰지 않음. 이 화면에서 반영한 것만 되돌릴 수 있음
 
 ### v2.4 (2026-12-23)
 

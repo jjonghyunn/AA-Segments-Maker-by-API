@@ -1,5 +1,5 @@
 # aaread.py
-# 2026-12-23  Jonghyun Park w/ Claude
+# 2026-12-29  Jonghyun Park w/ Claude
 """화면에서 바로 하는 AA 읽기 (GET 만). 인증, 조회 함수는 작업 폴더의 도구 스크립트를 그대로 불러 쓴다.
 
 - 세그: segment_maker/aa_segment_lookup.py  (_load_auth_headers, _lookup_segment, _search_segments, format_dsl_block)
@@ -13,14 +13,16 @@ import contextlib
 import importlib.util
 import io
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import streamlit as st
 
-from core import authfile
+from core import authfile, segedit
 
 TOKEN_TTL = 50 * 60
 RESULT_TTL = 5 * 60
+FETCH_WORKERS = 4                # 고칠 세그를 한꺼번에 읽을 때 동시 요청 수
 
 
 def load_module(path: Path, tag: str):
@@ -110,6 +112,25 @@ def search_by_owner(root: str, owner_ids: tuple[str, ...], keywords: tuple[str, 
     m = owner_module(Path(root))
     h, g = seg_auth(root)
     return _quiet(m._search_segments, h, g, list(keywords), rsid=rsid, limit=limit, owner_ids=set(owner_ids))
+
+
+def fetch_segments(root: Path, ids: list[str]) -> dict[str, dict | str]:
+    """고치기, 되돌리기용. 캐시 없이 지금 값. {id: 세그 또는 오류 글}"""
+    h, g = seg_auth(str(root))
+
+    def one(i):
+        try:
+            return segedit.fetch(h, g, i)
+        except Exception as e:  # noqa: BLE001
+            return str(e)
+    with ThreadPoolExecutor(FETCH_WORKERS) as ex:
+        return dict(zip(ids, ex.map(one, ids)))
+
+
+def clear_segments() -> None:
+    """세그를 고친 뒤 조회 결과 캐시를 비운다"""
+    for f in (segment, search_segments, search_by_owner):
+        f.clear()
 
 
 def project(root: Path, pid: str, expansion: str = "owner,shares,name,modified") -> dict:

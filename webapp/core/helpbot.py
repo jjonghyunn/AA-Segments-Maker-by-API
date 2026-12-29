@@ -1,5 +1,5 @@
 # helpbot.py
-# 2026-12-15  Jonghyun Park w/ Claude
+# 2026-12-29  Jonghyun Park w/ Claude
 """도움말 챗봇의 답 찾기. AI 도, 인터넷도 쓰지 않는다: 적어 둔 답(FAQ), 사용 설명(views/guide), 입력 칸 설명(argdocs)에서
 질문과 가장 많이 겹치는 글을 고른다. 작업 기록, 로그, 결과 파일은 보지 않는다.
 
@@ -73,8 +73,13 @@ FAQ: list[tuple[list[str], str, str, str, str]] = [
      "**Segment Share** 에 세그 id 를 붙여 넣고 팀원을 고른 뒤 미리보기, 반영 순서로 합니다. 이미 공유된 사람은 건너뜁니다.",
      "seg_share", "Segment Share"),
     (["세그 수정", "세그먼트 고치기", "정의 바꾸기", "세그 업데이트"], "세그 고치기",
-     "1. **Segment Lookup** 으로 지금 정의를 CSV 로 받습니다.\n2. structure 열을 고칩니다.\n"
-     "3. **Segment Maker** 기본 모드에서 update 를 켜고 미리보기 후 반영합니다. owner 는 그대로입니다.", "seg_create", "Segment Maker"),
+     "1. **Segment Lookup** 으로 찾아 표에서 세그를 고르고 '고른 세그 고치기' 를 누릅니다 (여러 개 가능).\n"
+     "2. 값을 바꾸고 전 / 후를 확인합니다.\n3. 미리보기 후 반영합니다. owner 는 그대로입니다.\n"
+     "구조를 크게 바꿀 때는 CSV 로 받아 structure 열을 고친 뒤 **Segment Maker** 기본 모드에서 update 를 켭니다.",
+     "seg_lookup_cli", "Segment Lookup"),
+    (["세그 되돌리기", "세그 원복", "수정 취소", "이전 정의로"], "고친 세그 되돌리기",
+     "**Segment Lookup** 의 '고치기 / 되돌리기' 에서 '되돌리기' 를 고르고 반영 기록을 고릅니다. 이 화면에서 반영한 것만 되돌릴 수 있습니다.",
+     "seg_lookup_cli", "Segment Lookup"),
     (["세그 만들기", "세그먼트 생성", "새 세그"], "세그 만들기",
      "**Segment Maker** 에서 모드를 고릅니다.\n- 기본: 직접 쓴 입력 CSV, DSL 로 미리보기 후 반영합니다.\n"
      "- Contents (콘텐츠 세그): 1. 참조 세그 캐시 2. Input CSV 3. Create / Update 순서입니다.\n"

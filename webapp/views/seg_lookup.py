@@ -1,5 +1,5 @@
 # seg_lookup.py
-# 2026-12-23  Jonghyun Park w/ Claude
+# 2026-12-29  Jonghyun Park w/ Claude
 """Segment Lookup 화면의 '바로 보기': 세그 id 나 이름 키워드로 바로 조회하고, 필요하면 폴더에 저장.
 
 - id 를 넣으면 이름, owner, 정의(DSL). 키워드를 넣으면 이름 검색 (모든 키워드 AND)
@@ -10,13 +10,14 @@
 from __future__ import annotations
 
 import re
+import zlib
 
 import pandas as pd
 import streamlit as st
 
 from core import aaread, formmem, settings, workspace
 from core.dslview import show_dsl
-from core.lookupui import folder_row, result_files, show_files
+from core.lookupui import edit_button, folder_row, result_files, show_files
 from core.runpanel import run_panel
 from core.tools import BY_ID
 from core.ui import page_header
@@ -51,7 +52,7 @@ def render():
     s = settings.load()
     root = settings.current_root()
     page_header(f"Segments | {root.name}", "Segment Lookup",
-                "세그를 찾아 화면에서 바로 보고, 필요하면 폴더에 CSV, DSL 로 저장합니다. AA 를 읽기만 합니다.")
+                "세그를 찾아 화면에서 바로 보고, 필요하면 폴더에 CSV, DSL 로 저장합니다. 고른 세그는 고칠 수도 있습니다.")
     script = root / "segment_maker" / "aa_segment_lookup.py"
     if not script.exists():
         st.warning("이 작업 폴더에 segment_maker/aa_segment_lookup.py 가 없습니다.")
@@ -122,9 +123,13 @@ def render():
                      "내 세그": oid == str(me), "rsid": r.get("rsid", ""), "수정": r.get("modified", ""),
                      "오류": r.get("error", "")})
     df = pd.DataFrame(view)
-    st.caption(f"{len(df)}건")
-    st.dataframe(df, hide_index=True, width="stretch")
-    st.download_button("CSV 받기", df.to_csv(index=False).encode("utf-8-sig"), "segment_quick_lookup.csv",
+    st.caption(f"{len(df)}건  |  고칠 세그는 표 왼쪽 칸에서 고르세요 (여러 개 가능)")
+    sel = st.dataframe(df, hide_index=True, width="stretch", on_select="rerun", selection_mode="multi-row",
+                       key=f"sl_rows_{zlib.crc32(' '.join(df['id']).encode()):08x}")
+    b1, b2, _ = st.columns([1.4, 1, 3])
+    with b1:
+        edit_button([df["id"].iloc[r] for r in sel.selection.rows if r < len(df)], "sl_edit")
+    b2.download_button("CSV 받기", df.to_csv(index=False).encode("utf-8-sig"), "segment_quick_lookup.csv",
                        icon=":material/download:")
     if len(rows) <= 20:
         for r in rows:

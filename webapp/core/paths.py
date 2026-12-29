@@ -1,5 +1,5 @@
 # paths.py
-# 2026-12-15  Jonghyun Park w/ Claude
+# 2026-12-29  Jonghyun Park w/ Claude
 # updated: 2026-12-18 14:16 — 파일 관리자 열기를 OS 별로 분기(open_in_file_manager) — 맥/리눅스 겸용
 """경로 모음.
 
@@ -15,8 +15,8 @@ import sys
 from pathlib import Path
 
 # 사이드바 맨 아래 표시. 릴리스 태그(webapp/vN.N)와 맞출 것
-APP_VERSION = "v2.4"
-APP_VERSION_DATE = "2026-12-23"
+APP_VERSION = "v2.5"
+APP_VERSION_DATE = "2026-12-29"
 # 사이드바 왼쪽 아래에 작게 표시하는 만든 사람, 시작 시점
 COPYRIGHT = "Jonghyun Park | since 2026-05"
 

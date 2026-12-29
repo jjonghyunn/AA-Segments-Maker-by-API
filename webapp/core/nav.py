@@ -1,11 +1,21 @@
 # nav.py
-# 2026-12-15  Jonghyun Park w/ Claude
+# 2026-12-29  Jonghyun Park w/ Claude
 """화면 이동. app.py 가 만든 st.Page 객체를 id 로 찾아 이동한다."""
 from __future__ import annotations
 
 import streamlit as st
 
 PAGES: dict = {}
+
+
+def to_edit(ids: list[str]) -> None:
+    """고른 세그를 '고치기 / 되돌리기' 로 넘긴다. 버튼의 on_click 으로만 부른다 (이미 그린 '종류' 선택을 바꾸므로)"""
+    from views.tool_page import VARIANT_PARENT
+    group, label = VARIANT_PARENT["seg_edit"]
+    st.session_state[f"vg_{group}"] = label
+    st.session_state["se_task"] = "고치기"
+    st.session_state["se_ids"] = "\n".join(ids)
+    st.session_state["se_auto"] = True            # 넘어가자마자 지금 정의를 읽는다
 
 
 def go(page_id: str):
