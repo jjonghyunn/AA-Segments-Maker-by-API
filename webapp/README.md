@@ -1,5 +1,5 @@
 # webapp (AA Segment Maker 웹 화면)  
-<sub>2026-12-29  Jonghyun Park w/ Claude</sub>  
+<sub>2026-12-30  Jonghyun Park w/ Claude</sub>  
 
 이 폴더의 도구 스크립트(segment_maker, dateranges, panel_*, data_extract 등)를 브라우저 화면에서 실행합니다.
 **도구 스크립트는 고치지 않습니다.** 화면에서 바꾼 설정 상수는 `run_with.py` 가 그 실행에만 넣습니다.
@@ -90,6 +90,7 @@ webapp/
   notify_mail.py             예약 실행 결과 메일
   actions/share_segments_by_id.py   Segment Share 가 실행하는 스크립트
   core/segdsl.py             세그 정의와 글(DSL) 사이 변환
+  core/complete.py           정의 글 칸의 자동완성
   actions/edit_segments.py   세그 고치기, 되돌리기가 실행하는 스크립트
   core/                      경로, 설정, 작업 대기열, 안전장치, Workspace, 예약, AA 읽기
   views/                     화면
@@ -130,6 +131,13 @@ python webapp/run_with.py panel_collapse/collapse_panel_tables.py --set PROJECT_
 환경변수 `AA_AUTH_JSON` 이 있으면 그것이 가장 먼저입니다.
 
 ## 버전 이력
+
+### v2.7 (2026-12-30)
+
+- DSL 파일을 고른 비교 화면에 **수정하기** 추가. 고른 세그(6개까지)를 그 자리에서 나란히 놓고 고친 뒤 미리보기, 반영
+  - DSL 파일에는 세그 id 가 없어 같은 폴더의 lookup CSV 에서 찾고, 없으면 AA 에서 같은 이름으로 찾음. 같은 이름이 여러 개면 고르지 않고 알려 줌
+- 정의 글 칸에 **자동완성**: 글자를 치면 후보가 뜨고 Tab 으로 넣음 (`st` → `starts-with ""`). 지금 세그가 쓰는 변수가 먼저 나옴
+- 괄호나 따옴표가 틀리면 글 칸 바로 아래에도 몇째 줄인지 표시
 
 ### v2.6 (2026-12-29)
 

@@ -1,15 +1,16 @@
 # lookupui.py
-# 2026-12-29  Jonghyun Park w/ Claude
+# 2026-12-30  Jonghyun Park w/ Claude
 """세그 lookup 작업 폴더 고르기 + 새로 만들기 + 탐색기로 열기 (Segment Lookup 화면의 네 종류 공통)."""
 from __future__ import annotations
 
+import csv
 from datetime import datetime
 from pathlib import Path
 
 import pandas as pd
 import streamlit as st
 
-from . import nav, workspace
+from . import aaread, nav, settings, workspace
 from .dslview import show_dsl
 from .mdview import md_file
 from .ui import folder_button
@@ -63,6 +64,73 @@ def edit_button(ids: list[str], key: str) -> None:
               help="표 왼쪽 칸에서 세그를 고르세요. AA 의 지금 정의를 다시 읽어 고치고, 확인 뒤에 반영합니다.")
 
 
+def _csv_ids(p: Path) -> list[tuple[str, str]]:
+    """lookup CSV 의 (세그 이름, id)"""
+    csv.field_size_limit(10 ** 9)                       # structure 열이 아주 긴 세그가 있다
+    try:
+        with p.open(encoding="utf-8-sig", newline="") as f:
+            r = csv.DictReader(f)
+            if not {"segment_id", "name"} <= set(r.fieldnames or []):
+                return []
+            return [((x["name"] or "").strip(), x["segment_id"]) for x in r if x["segment_id"]]
+    except (OSError, ValueError, csv.Error):
+        return []
+
+
+def find_id(dsl: Path, name: str, nth: int, search) -> tuple[str, str]:
+    """DSL 파일에는 id 가 없어 찾는다: (id, 못 찾은 까닭). 짝이 되는 CSV → 같은 폴더의 다른 CSV → AA 에서 같은 이름.
+    같은 이름이 여러 개라 하나로 정할 수 없으면 고르지 않는다"""
+    csvs = [p for p in dsl.parent.glob("*.csv")]
+    near = sorted([p for p in csvs if dsl.stem.startswith(p.stem)], key=lambda p: -len(p.stem))      # x_보기용.dsl 은 x.csv 와 짝
+    for p in near:
+        rows = _csv_ids(p)
+        ids = {i for n, i in rows if n == name}
+        if len(ids) == 1:
+            return ids.pop(), ""
+        if ids and p.stem == dsl.stem and nth < len(rows) and rows[nth][0] == name:
+            return rows[nth][1], ""
+        if ids:
+            return "", f"{p.name} 에 같은 이름이 {len(ids)}개 있습니다"
+    ids = {i for p in csvs if p not in near for n, i in _csv_ids(p) if n == name}
+    if not ids:
+        ids = {r["segment_id"] for r in search(name) if (r.get("name") or "").strip() == name}
+    if len(ids) == 1:
+        return ids.pop(), ""
+    return "", f"같은 이름의 세그가 {len(ids)}개라 어느 것인지 알 수 없습니다" if ids else "이 이름의 세그를 찾지 못했습니다"
+
+
+class DslEditor:
+    """DSL 보기 화면의 '수정하기': 고른 세그의 id 를 찾아 그 자리에 고치기 화면을 그린다"""
+
+    def __init__(self, files: dict[str, Path]):
+        self.files = files                              # 화면의 파일 이름 → 파일
+
+    def find(self, picked: list[tuple[str, str, int]]) -> dict:
+        root = str(settings.current_root())
+        ids, miss = [], []
+        for f, name, nth in picked:
+            try:
+                sid, why = find_id(self.files[f], name, nth, lambda n: aaread.search_segments(root, (n,)))
+            except Exception as e:  # noqa: BLE001
+                sid, why = "", f"AA 조회 실패: {e}"
+            if sid and sid not in ids:
+                ids.append(sid)
+            elif not sid:
+                miss.append(f"{name}: {why}")
+        st.session_state.pop("job_se", None)            # 앞에서 고친 세그의 결과가 남아 보이지 않게
+        st.session_state["se_auto"] = True
+        return {"ids": ids, "miss": miss}
+
+    def render(self, state: dict) -> None:
+        from views import seg_edit
+        for m in state["miss"]:
+            st.error(m, icon=":material/search_off:")
+        if state["miss"]:
+            st.caption("못 찾은 세그는 맨 위 종류의 '고치기 / 되돌리기' 에서 세그 id 를 직접 넣어 고칠 수 있습니다.")
+        if state["ids"]:
+            seg_edit.edit_here(state["ids"])
+
+
 def show_files(d: Path, files: list[Path], key: str) -> None:
     """파일 표. 고른 파일(안 고르면 가장 최근 결과 CSV)의 내용을 아래에 보여 준다"""
     if not files:
@@ -78,7 +146,8 @@ def show_files(d: Path, files: list[Path], key: str) -> None:
     if len(picked) > 1:
         if all(x.suffix.lower() == ".dsl" for x in picked):
             st.markdown(f"**DSL 파일 {len(picked)}개**  :gray[세그를 골라 나란히 비교할 수 있습니다]")
-            show_dsl([(str(x.relative_to(d)), x.read_text(encoding="utf-8", errors="replace")) for x in picked], f"lk_{key}")
+            show_dsl([(str(x.relative_to(d)), x.read_text(encoding="utf-8", errors="replace")) for x in picked], f"lk_{key}",
+                     DslEditor({str(x.relative_to(d)): x for x in picked}))
             return
         st.caption("여러 개를 함께 보는 것은 DSL 파일끼리만 됩니다. 처음 고른 파일만 보여 줍니다.")
     p = picked[0] if picked else next((x for x in files if x.suffix.lower() == ".csv"), None)
@@ -109,6 +178,6 @@ def show_files(d: Path, files: list[Path], key: str) -> None:
     elif ext == ".md":
         md_file(p, f"lk_{key}")
     elif ext == ".dsl":
-        show_dsl(p.read_text(encoding="utf-8", errors="replace"), f"lk_{key}")
+        show_dsl(p.read_text(encoding="utf-8", errors="replace"), f"lk_{key}", DslEditor({"": p}))
     else:
         st.code(p.read_text(encoding="utf-8", errors="replace")[:PREVIEW_CHARS], language="text")

@@ -1,5 +1,5 @@
 # dslview.py
-# 2026-12-18  Jonghyun Park w/ Claude
+# 2026-12-30  Jonghyun Park w/ Claude
 """세그 DSL 을 색으로 구분해 보여 준다 (VS Code 처럼 괄호 짝마다 같은 색, 예약어, 따옴표 값)."""
 from __future__ import annotations
 
@@ -47,6 +47,8 @@ def split_segments(text: str) -> list[tuple[str, str]]:
     parts = [x for x in re.split(r"(?m)^(?=---)", text) if x.strip()]
     out = []
     for x in parts:
+        if all(y.lstrip().startswith("#") for y in x.splitlines() if y.strip()):
+            continue                            # 파일 맨 위의 설명 주석은 세그가 아니다
         m = re.search(r"(?m)^name:[ \t]*(.+)$", x)
         out.append((m.group(1).strip() if m else "(이름 없음)", x.rstrip() + "\n"))
     return out
@@ -189,8 +191,13 @@ def _labels(segs: list[tuple[str, str, str]]) -> list[str]:
     return [f"{n}  [{f}]" if count[n] > 1 and f else n for n, _, f in segs]
 
 
-def show_dsl(text: str | list[tuple[str, str]], key: str) -> None:
-    """text: DSL 글자 1개, 또는 (파일 이름, 글자) 여러 개 (파일을 여러 개 골랐을 때)"""
+def _start_edit(ek: str, editor, picked: list[tuple[str, str, int]]) -> None:
+    st.session_state[ek] = editor.find(picked)
+
+
+def show_dsl(text: str | list[tuple[str, str]], key: str, editor=None) -> None:
+    """text: DSL 글자 1개, 또는 (파일 이름, 글자) 여러 개 (파일을 여러 개 골랐을 때)
+    editor: 있으면 '수정하기' 버튼을 붙인다. find([(파일 이름, 세그 이름, 파일 안 순서)]) -> 상태, render(상태)"""
     sources = text if isinstance(text, list) else [("", text)]
     key = f"{key}_{zlib.crc32(''.join(t for _, t in sources).encode('utf-8')):08x}"   # 다른 파일을 고르면 접기, 컨테이너 선택도 새로
     segs = [(n, x, f) for f, t in sources for n, x in split_segments(t)]
@@ -199,18 +206,31 @@ def show_dsl(text: str | list[tuple[str, str]], key: str) -> None:
     if not items:
         st.caption("볼 세그가 없습니다.")
         return
+    ek = f"dsled_{key}"
+    editing = editor is not None and ek in st.session_state
+    picks = [0] if segs else []
     if len(segs) > 1:
         files = f", 파일 {len(sources)}개" if len(sources) > 1 else ""
         picks = st.multiselect(f"세그 고르기  :gray[{len(segs)}개{files}. {PICK_MAX}개까지 고르면 나란히 놓고 비교합니다. "
                                "이름이 같은 세그는 [파일 이름] 이 붙습니다. 글자를 치면 찾습니다]",
                                range(len(segs)), default=[0], format_func=lambda n: f"{n + 1}. {labels[n]}",
                                key=f"dslseg_{key}", placeholder="세그 이름으로 찾기",
-                               max_selections=PICK_MAX)
+                               max_selections=PICK_MAX, disabled=editing)
         if not picks:
             st.caption("세그를 1개 이상 고르세요.")
             return
         items = [(labels[i], segs[i][1]) for i in picks]
         key = f"{key}_{'-'.join(map(str, picks))}"
+    if editor is not None:
+        if editing:
+            st.button("수정 그만하고 보기로", key=f"{ek}_x", icon=":material/arrow_back:",
+                      on_click=st.session_state.pop, args=(ek, None), help="반영하지 않은 수정은 사라집니다.")
+            editor.render(st.session_state[ek])
+            return
+        nth = [i for f, t in sources for i in range(len(split_segments(t)))]
+        st.button(f"수정하기 ({len(picks)}개)", key=f"{ek}_go", type="primary", icon=":material/edit:", disabled=not picks,
+                  on_click=_start_edit, args=(ek, editor, [(segs[i][2], segs[i][0], nth[i]) for i in picks]),
+                  help="고른 세그의 지금 정의를 AA 에서 읽어 이 자리에서 고칩니다. 미리보기와 확인을 거쳐 AA 에 반영합니다.")
     view = VIEW_SIDE
     if len(items) > 1:
         views = [VIEW_SIDE, VIEW_STACK] + ([VIEW_DIFF] if len(items) == 2 else [])

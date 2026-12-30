@@ -1,5 +1,5 @@
 # seg_edit.py
-# 2026-12-29  Jonghyun Park w/ Claude
+# 2026-12-30  Jonghyun Park w/ Claude
 """Segment Lookup 화면의 '고치기 / 되돌리기': 조회한 세그를 1개나 여러 개 고쳐 AA 에 반영하고, 기록으로 되돌린다.
 
 - 고치기 전에 항상 AA 에서 지금 정의를 새로 읽는다 (lookup 파일은 예전 값일 수 있음)
@@ -14,7 +14,7 @@ import re
 import pandas as pd
 import streamlit as st
 
-from core import aaread, segdsl, segedit, settings
+from core import aaread, complete, segdsl, segedit, settings
 from core.paths import JOBS_DIR, RESTORE_DIR, WEBAPP_DIR
 from core.runpanel import run_panel
 from core.tools import Tool
@@ -29,6 +29,7 @@ MAX_TEXTS = 20                   # 글로 고치기를 쓸 수 있는 세그 수
 OPEN_TEXTS = 1                   # 여러 개일 때 처음부터 펼쳐 둘 글 칸 수
 OPEN_DIFFS = 5                   # 전 / 후 비교를 처음부터 펼쳐 둘 세그 수
 TASKS = ["고치기", "되돌리기"]
+SIDE_MAX = 3                     # DSL 비교 화면에서 고칠 때 한 줄에 놓는 세그 수
 WAYS = ["글로 고치기", "한꺼번에 바꾸기"]
 EDITOR_MAX_PX = 720              # 정의 글 칸의 최대 높이
 HELP = """
@@ -43,6 +44,9 @@ HELP = """
 | 순서 | `visit( A THEN B )`, 사이 간격은 `visit( A THEN WITHIN 1 page THEN B )` |
 
 대소문자는 AND, OR 같은 말과 변수 이름에서는 상관없고, 따옴표 안의 값은 적은 그대로 들어갑니다.
+
+글자를 치면 후보가 뜨고 **Tab** 으로 넣습니다 (`st` → `starts-with`). 빈 자리에서 Tab 을 눌러도 그 자리에 쓸 수 있는 말이 나옵니다.
+위아래 화살표로 고르고, Esc 로 닫습니다. 되돌릴 때는 Ctrl+Z.
 """
 WHERE = {"value": "조건 값", "name": "이름", "description": "설명", "box": "컨테이너 이름"}
 STATUS = {"applied": "반영됨", "applied_diff": "반영됨 (확인 필요)", "failed": "실패", "unknown": "확인 못 함", "pending": "실행 안 됨"}
@@ -59,7 +63,7 @@ def _run(root, kind: str, items: list[dict], key: str, source: str = "") -> None
                     label=f"세그 {'되돌리기' if kind == 'restore' else '고치기'} {len(items)}개")
     m = jm().get(jid) if jid else None
     if m and m.get("mode") == "apply" and m.get("status") == "done":
-        st.success("반영하고 다시 읽어 확인했습니다. 원래대로 돌리려면 위에서 '되돌리기' 를 고르세요. "
+        st.success("반영하고 다시 읽어 확인했습니다. 원래대로 돌리려면 맨 위 종류의 '고치기 / 되돌리기' 에서 '되돌리기' 를 고르세요. "
                    "더 고치려면 '지금 정의 읽기' 를 다시 누르세요.", icon=":material/check:")
 
 
@@ -114,7 +118,7 @@ def _direct(seg: dict) -> dict:
         return out
     key = f"se_q_{k}"
     st.session_state.setdefault(key, text)
-    txt = st.text_area("정의  :gray[띄어쓰기, 줄바꿈은 몇 개든 같습니다. 다 고치면 Ctrl+Enter]", key=key,
+    txt = st.text_area("정의  :gray[띄어쓰기, 줄바꿈은 몇 개든 같습니다. Tab 은 자동완성, 다 고치면 Ctrl+Enter]", key=key,
                        height=min(max(19 * text.count("\n") + 60, 160), EDITOR_MAX_PX))
     if "{{" in text:
         st.caption("{{1 ...}} 은 글로 풀 수 없는 조건(날짜 범위 등)입니다. 그대로 두면 원본대로 들어갑니다.")
@@ -176,6 +180,44 @@ def _edit(root, s: dict) -> None:
     if len(ids) > MAX_SEGS:
         st.error(f"한 번에 {MAX_SEGS}개까지 고칠 수 있습니다. 지금 {len(ids)}개입니다.")
         return
+    _edit_ids(root, s, ids)
+
+
+def edit_here(ids: list[str]) -> None:
+    """DSL 비교 화면 안에서 고른 세그를 나란히 놓고 고친다"""
+    _clear_after_apply()
+    st.caption("파일이 아니라 AA 의 지금 정의를 읽어 고칩니다. 반영해도 이 DSL 파일은 그대로입니다 (새로 조회하면 새 파일이 생깁니다).")
+    _edit_ids(settings.current_root(), settings.load(), ids, side=True)
+
+
+def _used_vars(segs: list[dict]) -> list[str]:
+    """세그들이 쓰는 변수, 많이 쓰는 것부터"""
+    n: dict[str, int] = {}
+
+    def walk(x):
+        if isinstance(x, dict):
+            if x.get("func") in ("attr", "event") and isinstance(x.get("name"), str):
+                v = segdsl.short(x["name"])
+                n[v] = n.get(v, 0) + 1
+            x = list(x.values())
+        if isinstance(x, list):
+            for y in x:
+                walk(y)
+    walk([s["definition"] for s in segs])
+    return sorted(n, key=lambda v: -n[v])
+
+
+def _spots(segs: list[dict], side: bool) -> list:
+    """글 칸을 놓을 자리: 1개면 그대로, 비교 화면이면 좌우로, 아니면 접는 칸"""
+    if len(segs) == 1:
+        return [st.container()]
+    if not side:
+        return [st.expander(r["name"] or r["id"], expanded=i < OPEN_TEXTS) for i, r in enumerate(segs)]
+    wide = min(len(segs), SIDE_MAX)
+    return [c for a in range(0, len(segs), SIDE_MAX) for c in st.columns(wide)][:len(segs)]
+
+
+def _edit_ids(root, s: dict, ids: list[str], side: bool = False) -> None:
     auto = st.session_state.pop("se_auto", False)
     if (st.button("지금 정의 읽기 (AA 조회)", key="se_read", icon=":material/refresh:", disabled=not ids) or auto) and ids:
         with st.spinner(f"AA 에서 {len(ids)}개 읽는 중..."):
@@ -207,6 +249,7 @@ def _edit(root, s: dict) -> None:
         st.warning(f"다른 사람 세그 {len(others)}개가 들어 있습니다. owner 에게 먼저 확인하세요: "
                    + ", ".join(sorted({settings.team_label(int(r['owner'] or 0), team) for r in others})), icon=":material/person_alert:")
     if not chosen:
+        st.info("다른 사람 세그는 처음에 체크가 꺼져 있습니다. 고치려면 위 표의 '고치기' 칸을 체크하세요.", icon=":material/check_box:")
         return
     st.subheader("바꿀 내용", divider="gray")
     way = WAYS[1]
@@ -216,15 +259,21 @@ def _edit(root, s: dict) -> None:
         st.html('<style>[class*="st-key-se_q_"] textarea{font-family:Consolas,"D2Coding",monospace !important;line-height:1.55}</style>')
         with st.expander("적는 법", icon=":material/help:"):
             st.markdown(HELP)
+        complete.attach(_used_vars(chosen))
     items, errors, notes, same_ = [], [], [], []
     fn = _bulk_form(chosen) if way == WAYS[1] else None
+    spots = [] if fn else _spots(chosen, side)
     for i, r in enumerate(chosen):
         try:
             if fn:
                 new, msgs = fn(r)
             else:
-                with st.expander(r["name"] or r["id"], expanded=i < OPEN_TEXTS) if len(chosen) > 1 else st.container():
-                    new, msgs = _direct(r), []
+                with spots[i]:
+                    try:
+                        new, msgs = _direct(r), []
+                    except (segedit.EditError, segdsl.DslError) as e:
+                        st.error(str(e), icon=":material/block:")       # 틀린 곳은 글 칸 바로 아래에도
+                        raise
         except (segedit.EditError, segdsl.DslError) as e:
             errors.append(f"{r['name']}: {e}")
             continue
