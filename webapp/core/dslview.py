@@ -22,6 +22,8 @@ VIEW_SIDE, VIEW_STACK, VIEW_DIFF = "좌우로", "위아래로", "다른 줄만"
 PICK_MAX = 6                     # 한 번에 고를 수 있는 세그 수 (많으면 화면이 무거워짐)
 SIDE_MAX = 3                     # 좌우로 볼 때 한 줄에 놓는 세그 수 (넘으면 다음 줄)
 DIFF_CONTEXT = 3                 # 다른 줄만 볼 때 앞뒤로 같이 보여 줄 같은 줄 수
+# 세그를 하나도 안 골랐을 때의 빈 자리 = 방금 보던 높이 (화면 길이가 달라지면 보던 위치가 튄다)
+CONTROL_HEIGHT, VIEW_HEIGHT, NAME_HEIGHT, LINE_HEIGHT, EMPTY_MIN = 228, 85, 81, 20.4, 400     # 버튼들, 보기 고르기, 컨테이너 고르기, 정의 한 줄, 최소
 MAX_CHARS = 120000               # 이보다 긴 세그는 앞부분만 (화면이 무거워지지 않게)
 
 _TOKEN = re.compile(r"""
@@ -150,9 +152,14 @@ def to_html(text: str, level: int | None = None, picked=(), only: bool = True) -
     return "".join(out)
 
 
-def _css() -> str:
+def color_css() -> str:
+    """색 규칙 (보기 화면과 고치기 글 칸이 같이 쓴다)"""
     rules = {f"b{i}": c for i, c in enumerate(BRACKET_COLORS)} | COLORS
-    body = "".join(f".dsl-{k}{{color:light-dark({a},{b})}}" for k, (a, b) in rules.items())
+    return "".join(f".dsl-{k}{{color:light-dark({a},{b})}}" for k, (a, b) in rules.items())
+
+
+def _css() -> str:
+    body = color_css()
     return (f"<style>.dsl{{margin:0;padding:14px 16px 14px 8px;border-radius:16px;background:rgba(128,128,128,.09);"
             f"overflow:auto;max-height:{BOX_HEIGHT}px;font-size:.85rem;line-height:1.5;white-space:pre;tab-size:2}}"
             ".dsl div,.dsl summary{padding-left:1.5em;min-height:1.5em;position:relative}"
@@ -195,6 +202,18 @@ def _start_edit(ek: str, editor, picked: list[tuple[str, str, int]]) -> None:
     st.session_state[ek] = editor.find(picked)
 
 
+def _drop(sk: str, i: int) -> None:
+    st.session_state[sk] = [x for x in st.session_state.get(sk, []) if x != i]
+
+
+def _title(n: int, name: str, sk: str, i: int) -> None:
+    """세그 이름 + 선택에서 빼는 X 버튼"""
+    a, b = st.columns([12, 1], vertical_alignment="center")
+    a.markdown(f"**{n}. {name}**")
+    b.button("", key=f"{sk}_off{i}", icon=":material/close:", type="tertiary", on_click=_drop, args=(sk, i),
+             help="이 세그를 선택에서 뺍니다")
+
+
 def show_dsl(text: str | list[tuple[str, str]], key: str, editor=None) -> None:
     """text: DSL 글자 1개, 또는 (파일 이름, 글자) 여러 개 (파일을 여러 개 골랐을 때)
     editor: 있으면 '수정하기' 버튼을 붙인다. find([(파일 이름, 세그 이름, 파일 안 순서)]) -> 상태, render(상태)"""
@@ -209,15 +228,19 @@ def show_dsl(text: str | list[tuple[str, str]], key: str, editor=None) -> None:
     ek = f"dsled_{key}"
     editing = editor is not None and ek in st.session_state
     picks = [0] if segs else []
+    sk = f"dslseg_{key}"
     if len(segs) > 1:
+        st.session_state.setdefault(sk, [0])     # X 버튼도 이 값을 바꾸므로 default= 를 쓰지 않는다
         files = f", 파일 {len(sources)}개" if len(sources) > 1 else ""
         picks = st.multiselect(f"세그 고르기  :gray[{len(segs)}개{files}. {PICK_MAX}개까지 고르면 나란히 놓고 비교합니다. "
                                "이름이 같은 세그는 [파일 이름] 이 붙습니다. 글자를 치면 찾습니다]",
-                               range(len(segs)), default=[0], format_func=lambda n: f"{n + 1}. {labels[n]}",
-                               key=f"dslseg_{key}", placeholder="세그 이름으로 찾기",
+                               range(len(segs)), format_func=lambda n: f"{n + 1}. {labels[n]}",
+                               key=sk, placeholder="세그 이름으로 찾기",
                                max_selections=PICK_MAX, disabled=editing)
         if not picks:
-            st.caption("세그를 1개 이상 고르세요.")
+            st.html(f'<div style="box-sizing:border-box;height:{st.session_state.get(f"{sk}_h", EMPTY_MIN)}px;border:1px dashed rgba(128,128,128,.45);border-radius:16px;'
+                    'padding:72px 16px;text-align:center;opacity:.75"><div style="position:sticky;top:40vh">세그먼트를 선택해 주세요<br>'
+                    '<span style="font-size:.85em">위 세그 고르기에서 고르면 여기에 정의가 나옵니다</span></div></div>')
             return
         items = [(labels[i], segs[i][1]) for i in picks]
         key = f"{key}_{'-'.join(map(str, picks))}"
@@ -237,6 +260,9 @@ def show_dsl(text: str | list[tuple[str, str]], key: str, editor=None) -> None:
         view = st.segmented_control("보기", views, default=VIEW_SIDE, key=f"dslview_{key}",
                                     help=f"좌우로는 한 줄에 {SIDE_MAX}개까지 놓습니다. 다른 줄만은 2개를 골랐을 때 씁니다.") or VIEW_SIDE
     if view == VIEW_DIFF:
+        for col, (j, i) in zip(st.columns(2), enumerate(picks, 1)):
+            with col:
+                _title(j, labels[i], sk, i)
         _diff(*items)
         return
     cuts = [(n, t[:MAX_CHARS]) for n, t in items]
@@ -262,9 +288,13 @@ def show_dsl(text: str | list[tuple[str, str]], key: str, editor=None) -> None:
                                         + (" 여러 세그를 고르면 모두에 같이 적용됩니다." if len(cuts) > 1 else ""))
         level = 0 if fold == CLOSE_ALL else int(fold) if fold and fold.isdigit() else None
 
+    lines = max(t.count("\n") for _, t in cuts)
+    st.session_state[f"{sk}_h"] = round(max(EMPTY_MIN, CONTROL_HEIGHT + VIEW_HEIGHT * (len(cuts) > 1) + NAME_HEIGHT * bool(not raw and names)
+                                            + min(BOX_HEIGHT, lines * LINE_HEIGHT + 28)))
+
     def one(n: int, name: str, t: str) -> None:
-        if len(cuts) > 1:
-            st.markdown(f"**{n}. {name}**")
+        if len(segs) > 1:
+            _title(n, name, sk, picks[n - 1])
         if raw:
             st.code(t, language="text", height=BOX_HEIGHT if t.count("\n") > 24 else "content")
         else:

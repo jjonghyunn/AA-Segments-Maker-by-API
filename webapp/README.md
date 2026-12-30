@@ -90,7 +90,7 @@ webapp/
   notify_mail.py             예약 실행 결과 메일
   actions/share_segments_by_id.py   Segment Share 가 실행하는 스크립트
   core/segdsl.py             세그 정의와 글(DSL) 사이 변환
-  core/complete.py           정의 글 칸의 자동완성
+  core/complete.py           정의 글 칸의 자동완성, 글자 색
   actions/edit_segments.py   세그 고치기, 되돌리기가 실행하는 스크립트
   core/                      경로, 설정, 작업 대기열, 안전장치, Workspace, 예약, AA 읽기
   views/                     화면
@@ -131,6 +131,12 @@ python webapp/run_with.py panel_collapse/collapse_panel_tables.py --set PROJECT_
 환경변수 `AA_AUTH_JSON` 이 있으면 그것이 가장 먼저입니다.
 
 ## 버전 이력
+
+### v2.8 (2026-12-30)
+
+- 정의 글 칸에도 보기 화면과 같은 **글자 색** (괄호 짝, AND / OR, 비교말, 따옴표 값, 컨테이너 이름). 고치는 대로 바로 바뀜
+- 짝이 안 맞는 괄호와 안 닫힌 따옴표는 빨간색으로 표시
+- DSL 보기: 펼쳐진 정의 위의 X 버튼으로도 그 세그를 선택에서 뺄 수 있음. 세그를 하나도 안 고르면 화면이 위로 튀지 않고 "세그먼트를 선택해 주세요" 가 나옴
 
 ### v2.7 (2026-12-30)
 

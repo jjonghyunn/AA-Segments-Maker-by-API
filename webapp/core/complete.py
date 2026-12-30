@@ -1,17 +1,21 @@
 # complete.py
 # 2026-12-30  Jonghyun Park w/ Claude
-"""정의 글 칸(key 가 se_q_ 로 시작하는 text_area)의 자동완성. 치는 대로 후보가 뜨고 Tab 으로 넣는다.
+"""정의 글 칸(key 가 se_q_ 로 시작하는 text_area)의 자동완성과 글자 색.
+
+- 치는 대로 후보가 뜨고 Tab 으로 넣는다
+- 색은 보기 화면(core/dslview.py)과 같다. 글 칸 위에 색 입힌 같은 글을 겹쳐 놓는다. 짝이 안 맞는 괄호, 안 닫힌 따옴표는 빨간색
 
 설치할 것 없이 화면에 스크립트 하나만 붙인다. 후보는 core/segdsl.py 의 연산자, 변수 이름 + 지금 세그가 쓰는 변수.
 """
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Iterable
 
 import streamlit as st
 
-from . import segdsl
+from . import dslview, segdsl
 
 AREA = '[class*="st-key-se_q_"] textarea'      # 자동완성을 붙일 글 칸
 MAX_ROWS = 9                                   # 한 번에 보여 줄 후보 수
@@ -154,7 +158,70 @@ JS = r"""<script>
 </script>"""
 
 
+# 스크립트 안에 "<글자" 나 "</" 를 쓰면 st.html 이 태그로 보고 스크립트를 통째로 지운다. \x3c 로 적는다
+PAINT_JS = r"""<script>
+(function () {
+  const AREA = '__AREA__', RE = new RegExp(__TOKEN__, 'gi'), NB = __NB__, PAIR = { ')': '(', ']': '[', '}': '{' };
+  if (window.__segPaint) window.__segPaint.off();
+  const esc = s => s.replace(/&/g, '&amp;').replace(/\x3c/g, '&lt;').replace(/>/g, '&gt;');
+  function html(s) {
+    const out = [], stack = []; let pos = 0;              // stack: 열린 괄호 [글자, out 안의 자리]
+    const span = (c, x) => '\x3cspan class="dsl-' + c + '">' + esc(x) + '\x3c/span>';
+    for (const m of s.matchAll(RE)) {
+      out.push(esc(s.slice(pos, m.index))); pos = m.index + m[0].length;
+      const k = Object.keys(m.groups).find(x => m.groups[x] !== undefined), x = m[0];
+      if (k !== 'br') out.push(span(k, x));
+      else if ('([{'.includes(x)) { stack.push([x, out.length]); out.push(span('b' + (stack.length - 1) % NB, x)); }
+      else if (stack.length && stack[stack.length - 1][0] === PAIR[x]) { stack.pop(); out.push(span('b' + stack.length % NB, x)); }
+      else out.push(span('bad', x));
+    }
+    for (const [x, i] of stack) out[i] = span('bad', x);  // 안 닫힌 괄호
+    return out.join('') + esc(s.slice(pos)) + '\n';
+  }
+  const COPY = ['fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'tabSize', 'color',
+    'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft'];
+  function paint(t) {
+    let o = t.__paint;
+    if (!o || !o.isConnected) {
+      o = t.__paint = document.createElement('div'); o.className = 'seg-paint'; o.setAttribute('aria-hidden', 'true');
+      o.appendChild(document.createElement('div'));
+      const p = t.parentElement; if (getComputedStyle(p).position === 'static') p.style.position = 'relative';
+      p.appendChild(o);
+    }
+    const c = getComputedStyle(t), box = [t.offsetLeft + t.clientLeft, t.offsetTop + t.clientTop, t.clientWidth, t.clientHeight];
+    const look = box.join() + COPY.map(k => c[k]).join();
+    if (o.__look !== look) {
+      o.__look = look;
+      o.style.cssText = 'position:absolute;overflow:hidden;pointer-events:none;left:' + box[0] + 'px;top:' + box[1] + 'px;width:' + box[2] + 'px;height:' + box[3] + 'px';
+      const d = o.firstChild; d.style.cssText = 'box-sizing:border-box;white-space:pre-wrap;overflow-wrap:break-word;width:' + box[2] + 'px';
+      for (const k of COPY) d.style[k] = c[k];
+    }
+    if (o.__text !== t.value) { o.__text = t.value; o.firstChild.innerHTML = html(t.value); }
+    o.firstChild.style.transform = 'translateY(' + -t.scrollTop + 'px)';
+    t.style.setProperty('-webkit-text-fill-color', 'transparent');      // 원래 글자는 숨기고 커서만 보인다
+  }
+  const all = () => document.querySelectorAll(AREA).forEach(paint);     // 줄 맞추기, 크기, 테마가 바뀐 것도 따라간다
+  const one = e => { if (e.target.matches && e.target.matches(AREA)) paint(e.target); };
+  document.addEventListener('input', one, true); document.addEventListener('scroll', one, true);
+  const id = setInterval(all, 250); all();
+  window.__segPaint = { off() {
+    clearInterval(id); document.removeEventListener('input', one, true); document.removeEventListener('scroll', one, true);
+  } };
+})();
+</script>"""
+
+
+def token_js() -> str:
+    """보기 화면의 낱말 규칙을 자바스크립트용으로. 고치는 글은 소문자 and, 'hit (' 처럼 띄어 쓴 것도 되므로 그것도 받는다"""
+    p = re.sub(r"\s+", "", dslview._TOKEN.pattern).replace("(?P<", "(?<").replace(r"(?=\()", r"(?=\s*\()")
+    p = p.replace('(?<str>"[^"\\n]*")', r'(?<str>"(?:[^"\\\n]|\\.)*")|(?<bad>"[^\n]*)')       # \" 와 안 닫힌 따옴표
+    return p.replace(r"(?=[\w-]+\()", r"(?=\s*[\w-]+\s*\()")
+
+
 def attach(used: Iterable[str] = ()) -> None:
     """used: 지금 세그가 쓰는 변수 (후보 맨 앞에 나온다)"""
     data = json.dumps(words(used), ensure_ascii=False).replace("<", "\\u003c")
     st.html(JS.replace("__WORDS__", data).replace("__AREA__", AREA).replace("__MAX__", str(MAX_ROWS)), unsafe_allow_javascript=True)
+    st.html(f"<style>{dslview.color_css()}</style>")
+    st.html(PAINT_JS.replace("__TOKEN__", json.dumps(token_js()).replace("<", "\\u003c")).replace("__AREA__", AREA)
+            .replace("__NB__", str(len(dslview.BRACKET_COLORS))), unsafe_allow_javascript=True)
